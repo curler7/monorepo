@@ -137,6 +137,19 @@ const MIXINS_WITHOUT_FACE: readonly string[] = [
 ];
 
 describe("catalogue coverage", () => {
+	test.each([
+		"form-error-summary",
+		"upload-queue",
+		"field-changes",
+		"permission-matrix",
+		"transfer-list",
+	])("%s serves its reference and live frame", async (slug) => {
+		let response = await fetchApp(`/pkg/ui/components/${slug}`);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain(`/frames/previews/${slug}`);
+		expect((await fetchApp(`/frames/previews/${slug}`)).status).toBe(200);
+	});
+
 	test("every component opens its page with a live preview", async () => {
 		let missing = (await listComponents())
 			.map((entry) => entry.slug)

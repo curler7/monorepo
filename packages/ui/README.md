@@ -163,6 +163,8 @@ Every export carries JSDoc, so the editor shows each full signature.
 
 - `Form` — a `<form>` taking `issues` from a `parseSafe` result; each field beneath reads its own
   errors by `name`.
+- `FormErrorSummary` — a named, focusable validation region with `.Title`, `.List`, `.Item` and
+  `.Link` to native control ids; render after validation with your own localized messages.
 - `Label`, `Description`, `FieldError` — a caption, supporting copy for `aria-describedby`, and a
   validation message.
 - `Input`, `TextArea` — native text controls; the area grows with `field-sizing: content`.
@@ -446,6 +448,14 @@ Dashboard and workspace components.
   `scrollKey` keys the list's remembered scroll (default the pathname), so pages sharing one list
   keep it in place.
 - `ShortcutList` — a `<dl>` of `.Item`s pairing an `.Action` with its `.Keys` caps.
+- `FieldChanges` — labelled before/after values in a responsive review; compose `.Item`,
+  `.Field`, `.Values`, `.Before`, `.After`, `.Label` and `.Value` with arbitrary content in source order.
+- `PermissionMatrix` — native table parts with row and column header ids; `.Check` references both
+  ids, and checked enabled controls submit with the surrounding form. Authorize every change on the server.
+- `TransferList` — form-owned `.Pane`, `.Legend`, `.List` (multiple select), `.Option`, `.Actions`
+  and `.Move` (submitter); the server interprets the requested move and renders the new membership.
+- `UploadQueue` — `.Item`, `.Header`, `.Name`, `.Meta`, `.Status`, `.Progress` and `.Actions`
+  render an application-owned transfer state; the native progress indicator accepts bytes or an unknown value.
 - `FileTrigger`, `DropZone` — a button opening the file picker, and a drop target, both over a
   native file input.
 - `DragSession<Data>()` — the dragged `source`, the `target` under the pointer with its

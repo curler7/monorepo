@@ -44,6 +44,7 @@ export * from "./disclosure.js";
 export * from "./drawer.js";
 export * from "./field-error.js";
 export * from "./filter-links.js";
+export * from "./form-error-summary.js";
 export * from "./form.js";
 export * from "./group.js";
 export * from "./header.js";

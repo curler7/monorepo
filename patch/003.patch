@@ -1,0 +1,2336 @@
+diff --git a/apps/sdxc-site/app/services/catalogue-coverage.test.tsx b/apps/sdxc-site/app/services/catalogue-coverage.test.tsx
+index bf0d0731..4369ee2f 100644
+--- a/apps/sdxc-site/app/services/catalogue-coverage.test.tsx
++++ b/apps/sdxc-site/app/services/catalogue-coverage.test.tsx
+@@ -137,6 +137,19 @@ const MIXINS_WITHOUT_FACE: readonly string[] = [
+ ];
+ 
+ describe("catalogue coverage", () => {
++	test.each([
++		"form-error-summary",
++		"upload-queue",
++		"field-changes",
++		"permission-matrix",
++		"transfer-list",
++	])("%s serves its reference and live frame", async (slug) => {
++		let response = await fetchApp(`/pkg/ui/components/${slug}`);
++		expect(response.status).toBe(200);
++		expect(await response.text()).toContain(`/frames/previews/${slug}`);
++		expect((await fetchApp(`/frames/previews/${slug}`)).status).toBe(200);
++	});
++
+ 	test("every component opens its page with a live preview", async () => {
+ 		let missing = (await listComponents())
+ 			.map((entry) => entry.slug)
+diff --git a/apps/sdxc-site/app/services/ui-component-face.ts b/apps/sdxc-site/app/services/ui-component-face.ts
+index f314580a..e3352f9f 100644
+--- a/apps/sdxc-site/app/services/ui-component-face.ts
++++ b/apps/sdxc-site/app/services/ui-component-face.ts
+@@ -277,6 +277,7 @@ const CATALOGUE = [
+ 	{ slug: "fare-options", module: "travel" },
+ 	{ slug: "feature", module: "landing" },
+ 	{ slug: "feature-band", module: "landing" },
++	{ slug: "field-changes", module: "app" },
+ 	{ slug: "field-error", module: "components" },
+ 	{ slug: "field-parts", module: "components" },
+ 	{ slug: "file-tree", module: "docs" },
+@@ -289,6 +290,7 @@ const CATALOGUE = [
+ 	{ slug: "flight-segment", module: "travel" },
+ 	{ slug: "flow-diagram", module: "landing" },
+ 	{ slug: "form", module: "components" },
++	{ slug: "form-error-summary", module: "components" },
+ 	{ slug: "fulfilment-note", module: "commerce" },
+ 	{ slug: "free-busy", module: "schedule" },
+ 	{ slug: "grid-list", module: "app" },
+@@ -327,6 +329,7 @@ const CATALOGUE = [
+ 	{ slug: "logo-sentence", module: "landing" },
+ 	{ slug: "map", module: "map" },
+ 	{ slug: "map-canvas", module: "map" },
++	{ slug: "permission-matrix", module: "app" },
+ 	{ slug: "plotting-chart", module: "map" },
+ 	{ slug: "route-map", module: "map" },
+ 	{ slug: "marker", module: "chat" },
+@@ -482,12 +485,14 @@ const CATALOGUE = [
+ 	{ slug: "record-shelf", module: "audio" },
+ 	{ slug: "sleeve-stack", module: "audio" },
+ 	{ slug: "timecode-strip", module: "video" },
++	{ slug: "transfer-list", module: "app" },
+ 	{ slug: "tree", module: "app" },
+ 	{ slug: "trip-timeline", module: "travel" },
+ 	{ slug: "typed-terminal", module: "landing" },
+ 	{ slug: "typeset", module: "components" },
+ 	{ slug: "typing-indicator", module: "chat" },
+ 	{ slug: "ui-label", module: "docs" },
++	{ slug: "upload-queue", module: "app" },
+ 	{ slug: "usage-estimate", module: "landing" },
+ 	{ slug: "variant-picker", module: "commerce" },
+ 	{ slug: "view-options", module: "app" },
+@@ -524,6 +529,54 @@ function graphTone(level: number): Tone {
+  * inside the shared window / device / docs chrome.
+  */
+ const OVERRIDES: Record<string, Shape[]> = {
++	"form-error-summary": windowScene([
++		{ kind: "rect", x: 27, y: 30, w: 106, h: 29, r: 4, tone: "label", ring: true },
++		txt("Check the form", 33, 39, 6, "accent", { font: "semibold" }),
++		txt("• Email is required", 33, 49, 5, "ink"),
++		{ kind: "rect", x: 27, y: 66, w: 106, h: 14, r: 2, tone: "surface", ring: true },
++	]),
++	"field-changes": windowScene([
++		txt("Product title", 25, 35, 6, "ink", { font: "semibold" }),
++		{ kind: "rect", x: 25, y: 42, w: 53, h: 33, r: 3, tone: "label", ring: true },
++		{ kind: "rect", x: 82, y: 42, w: 53, h: 33, r: 3, tone: "surface", ring: true },
++		txt("Previous", 30, 52, 5, "muted"),
++		txt("Proposed", 87, 52, 5, "accent"),
++		txt("Oak chair", 30, 65, 5, "ink"),
++		txt("Solid oak", 87, 65, 5, "ink"),
++	]),
++	"permission-matrix": windowScene([
++		txt("Permission", 24, 35, 5, "muted"),
++		txt("Editor", 79, 35, 5, "ink"),
++		txt("Reader", 114, 35, 5, "ink"),
++		txt("Read", 24, 51, 6, "ink"),
++		txt("Edit", 24, 69, 6, "ink"),
++		{ kind: "rect", x: 85, y: 43, w: 9, h: 9, r: 2, tone: "accent" },
++		{ kind: "rect", x: 120, y: 43, w: 9, h: 9, r: 2, tone: "accent" },
++		{ kind: "rect", x: 85, y: 61, w: 9, h: 9, r: 2, tone: "surface", ring: true },
++		{ kind: "rect", x: 120, y: 61, w: 9, h: 9, r: 2, tone: "label" },
++	]),
++	"transfer-list": windowScene([
++		txt("Available", 25, 35, 5, "ink"),
++		txt("Assigned", 96, 35, 5, "ink"),
++		{ kind: "rect", x: 25, y: 40, w: 41, h: 37, r: 2, tone: "surface", ring: true },
++		{ kind: "rect", x: 96, y: 40, w: 39, h: 37, r: 2, tone: "surface", ring: true },
++		{ kind: "rect", x: 28, y: 45, w: 35, h: 8, r: 1, tone: "accent" },
++		txt("German", 30, 51, 4.5, "surface"),
++		txt("French", 30, 60, 4.5, "ink"),
++		txt("English", 100, 51, 4.5, "ink"),
++		txt("→", 74, 54, 10, "accent"),
++		txt("←", 74, 68, 10, "muted"),
++	]),
++	"upload-queue": windowScene([
++		txt("brochure.pdf", 27, 35, 6, "ink", { font: "semibold" }),
++		{ kind: "rect", x: 27, y: 40, w: 106, h: 4, r: 2, tone: "label" },
++		{ kind: "rect", x: 27, y: 40, w: 42, h: 4, r: 2, tone: "accent" },
++		txt("Uploading", 27, 52, 5, "muted"),
++		txt("image.png", 27, 66, 6, "ink", { font: "semibold" }),
++		{ kind: "rect", x: 27, y: 71, w: 106, h: 4, r: 2, tone: "label" },
++		txt("Preparing", 27, 83, 5, "muted"),
++	]),
++
+ 	wall: windowScene([
+ 		{ kind: "rect", x: 24, y: 30, w: 42, h: 30, r: 1, tone: "label", ring: true },
+ 		{ kind: "rect", x: 38, y: 27, w: 14, h: 5, r: 1, tone: "accent" },
+diff --git a/apps/sdxc-site/resources/components/previews/field-changes.tsx b/apps/sdxc-site/resources/components/previews/field-changes.tsx
+new file mode 100644
+index 00000000..83a0f31f
+--- /dev/null
++++ b/apps/sdxc-site/resources/components/previews/field-changes.tsx
+@@ -0,0 +1,76 @@
++/**
++ * Live preview for FieldChanges: a representative composition with caller-supplied content.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { FieldChanges } from "@sdxc/ui/app/field-changes";
++import { Button } from "@sdxc/ui/button";
++
++/** A composition the reader can copy. */
++const CODE = `<FieldChanges>
++    <FieldChanges.Item aria-labelledby="title-field">
++        <FieldChanges.Field id="title-field" level={2}>Product title</FieldChanges.Field>
++        <FieldChanges.Values>
++            <FieldChanges.Before>
++                <FieldChanges.Label>Previous</FieldChanges.Label>
++                <FieldChanges.Value>Oak chair</FieldChanges.Value>
++            </FieldChanges.Before>
++            <FieldChanges.After>
++                <FieldChanges.Label>Proposed</FieldChanges.Label>
++                <FieldChanges.Value>Solid oak chair</FieldChanges.Value>
++            </FieldChanges.After>
++        </FieldChanges.Values>
++    </FieldChanges.Item>
++    <FieldChanges.Item aria-labelledby="price-field">
++        <FieldChanges.Field id="price-field" level={2}>Price</FieldChanges.Field>
++        <FieldChanges.Values>
++            <FieldChanges.After><FieldChanges.Label>Proposed</FieldChanges.Label><FieldChanges.Value>€120</FieldChanges.Value></FieldChanges.After>
++            <FieldChanges.Before><FieldChanges.Label>Previous</FieldChanges.Label><FieldChanges.Value>€110</FieldChanges.Value></FieldChanges.Before>
++        </FieldChanges.Values>
++        <Button type="button" variant="outline" size="sm">Review change</Button>
++    </FieldChanges.Item>
++</FieldChanges>`;
++
++/** The source and live markup for the component page. */
++export default {
++	code: CODE,
++	render: () => (
++		<FieldChanges>
++			<FieldChanges.Item aria-labelledby="title-field">
++				<FieldChanges.Field id="title-field" level={2}>
++					Product title
++				</FieldChanges.Field>
++				<FieldChanges.Values>
++					<FieldChanges.Before>
++						<FieldChanges.Label>Previous</FieldChanges.Label>
++						<FieldChanges.Value>Oak chair</FieldChanges.Value>
++					</FieldChanges.Before>
++					<FieldChanges.After>
++						<FieldChanges.Label>Proposed</FieldChanges.Label>
++						<FieldChanges.Value>Solid oak chair</FieldChanges.Value>
++					</FieldChanges.After>
++				</FieldChanges.Values>
++			</FieldChanges.Item>
++			<FieldChanges.Item aria-labelledby="price-field">
++				<FieldChanges.Field id="price-field" level={2}>
++					Price
++				</FieldChanges.Field>
++				<FieldChanges.Values>
++					<FieldChanges.After>
++						<FieldChanges.Label>Proposed</FieldChanges.Label>
++						<FieldChanges.Value>€120</FieldChanges.Value>
++					</FieldChanges.After>
++					<FieldChanges.Before>
++						<FieldChanges.Label>Previous</FieldChanges.Label>
++						<FieldChanges.Value>€110</FieldChanges.Value>
++					</FieldChanges.Before>
++				</FieldChanges.Values>
++				<Button type="button" variant="outline" disabled size="sm">
++					Review change
++				</Button>
++			</FieldChanges.Item>
++		</FieldChanges>
++	),
++};
+diff --git a/apps/sdxc-site/resources/components/previews/form-error-summary.tsx b/apps/sdxc-site/resources/components/previews/form-error-summary.tsx
+new file mode 100644
+index 00000000..c1292037
+--- /dev/null
++++ b/apps/sdxc-site/resources/components/previews/form-error-summary.tsx
+@@ -0,0 +1,43 @@
++/**
++ * Live preview for FormErrorSummary: a representative composition with caller-supplied content.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { FormErrorSummary } from "@sdxc/ui/form-error-summary";
++
++/** A composition the reader can copy. */
++const CODE = `<form method="post">
++    <FormErrorSummary aria-labelledby="errors-heading">
++        <FormErrorSummary.Title id="errors-heading" level={2}>Check the form</FormErrorSummary.Title>
++        <FormErrorSummary.List>
++            <FormErrorSummary.Item><FormErrorSummary.Link href="#email">Enter your email address.</FormErrorSummary.Link></FormErrorSummary.Item>
++            <FormErrorSummary.Item>Review the highlighted fields.</FormErrorSummary.Item>
++        </FormErrorSummary.List>
++    </FormErrorSummary>
++    <label htmlFor="email">Email address</label>
++    <input id="email" name="email" type="email" aria-invalid="true" />
++</form>`;
++
++/** The source and live markup for the component page. */
++export default {
++	code: CODE,
++	render: () => (
++		<form method="post">
++			<FormErrorSummary aria-labelledby="errors-heading">
++				<FormErrorSummary.Title id="errors-heading" level={2}>
++					Check the form
++				</FormErrorSummary.Title>
++				<FormErrorSummary.List>
++					<FormErrorSummary.Item>
++						<FormErrorSummary.Link href="#email">Enter your email address.</FormErrorSummary.Link>
++					</FormErrorSummary.Item>
++					<FormErrorSummary.Item>Review the highlighted fields.</FormErrorSummary.Item>
++				</FormErrorSummary.List>
++			</FormErrorSummary>
++			<label htmlFor="email">Email address</label>
++			<input id="email" name="email" type="email" aria-invalid="true" />
++		</form>
++	),
++};
+diff --git a/apps/sdxc-site/resources/components/previews/permission-matrix.tsx b/apps/sdxc-site/resources/components/previews/permission-matrix.tsx
+new file mode 100644
+index 00000000..d70d735d
+--- /dev/null
++++ b/apps/sdxc-site/resources/components/previews/permission-matrix.tsx
+@@ -0,0 +1,91 @@
++/**
++ * Live preview for PermissionMatrix: a representative composition with caller-supplied content.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { PermissionMatrix } from "@sdxc/ui/app/permission-matrix";
++
++/** A composition the reader can copy. */
++const CODE = `<form method="post">
++    <PermissionMatrix.Scroll>
++        <PermissionMatrix aria-label="Role permissions">
++            <PermissionMatrix.Header>
++                <PermissionMatrix.Row>
++                    <PermissionMatrix.Corner>Permission</PermissionMatrix.Corner>
++                    <PermissionMatrix.Column id="matrix-editor">Editor</PermissionMatrix.Column>
++                    <PermissionMatrix.Column id="matrix-reader">Reader</PermissionMatrix.Column>
++                </PermissionMatrix.Row>
++            </PermissionMatrix.Header>
++            <PermissionMatrix.Body>
++                <PermissionMatrix.Row>
++                    <PermissionMatrix.RowHeader id="matrix-read">Read</PermissionMatrix.RowHeader>
++                    <PermissionMatrix.Cell><PermissionMatrix.Check name="granted" value="editor:read" rowHeaderId="matrix-read" columnHeaderId="matrix-editor" defaultChecked /></PermissionMatrix.Cell>
++                    <PermissionMatrix.Cell><PermissionMatrix.Check name="granted" value="reader:read" rowHeaderId="matrix-read" columnHeaderId="matrix-reader" defaultChecked disabled /></PermissionMatrix.Cell>
++                </PermissionMatrix.Row>
++                <PermissionMatrix.Row>
++                    <PermissionMatrix.RowHeader id="matrix-edit">Edit</PermissionMatrix.RowHeader>
++                    <PermissionMatrix.Cell><PermissionMatrix.Check name="granted" value="editor:edit" rowHeaderId="matrix-edit" columnHeaderId="matrix-editor" /></PermissionMatrix.Cell>
++                    <PermissionMatrix.Cell>Not available</PermissionMatrix.Cell>
++                </PermissionMatrix.Row>
++            </PermissionMatrix.Body>
++        </PermissionMatrix>
++    </PermissionMatrix.Scroll>
++</form>`;
++
++/** The source and live markup for the component page. */
++export default {
++	code: CODE,
++	render: () => (
++		<form method="post">
++			<PermissionMatrix.Scroll>
++				<PermissionMatrix aria-label="Role permissions">
++					<PermissionMatrix.Header>
++						<PermissionMatrix.Row>
++							<PermissionMatrix.Corner>Permission</PermissionMatrix.Corner>
++							<PermissionMatrix.Column id="matrix-editor">Editor</PermissionMatrix.Column>
++							<PermissionMatrix.Column id="matrix-reader">Reader</PermissionMatrix.Column>
++						</PermissionMatrix.Row>
++					</PermissionMatrix.Header>
++					<PermissionMatrix.Body>
++						<PermissionMatrix.Row>
++							<PermissionMatrix.RowHeader id="matrix-read">Read</PermissionMatrix.RowHeader>
++							<PermissionMatrix.Cell>
++								<PermissionMatrix.Check
++									name="granted"
++									value="editor:read"
++									rowHeaderId="matrix-read"
++									columnHeaderId="matrix-editor"
++									defaultChecked
++								/>
++							</PermissionMatrix.Cell>
++							<PermissionMatrix.Cell>
++								<PermissionMatrix.Check
++									name="granted"
++									value="reader:read"
++									rowHeaderId="matrix-read"
++									columnHeaderId="matrix-reader"
++									defaultChecked
++									disabled
++								/>
++							</PermissionMatrix.Cell>
++						</PermissionMatrix.Row>
++						<PermissionMatrix.Row>
++							<PermissionMatrix.RowHeader id="matrix-edit">Edit</PermissionMatrix.RowHeader>
++							<PermissionMatrix.Cell>
++								<PermissionMatrix.Check
++									name="granted"
++									value="editor:edit"
++									rowHeaderId="matrix-edit"
++									columnHeaderId="matrix-editor"
++								/>
++							</PermissionMatrix.Cell>
++							<PermissionMatrix.Cell>Not available</PermissionMatrix.Cell>
++						</PermissionMatrix.Row>
++					</PermissionMatrix.Body>
++				</PermissionMatrix>
++			</PermissionMatrix.Scroll>
++		</form>
++	),
++};
+diff --git a/apps/sdxc-site/resources/components/previews/transfer-list.tsx b/apps/sdxc-site/resources/components/previews/transfer-list.tsx
+new file mode 100644
+index 00000000..5ce1c813
+--- /dev/null
++++ b/apps/sdxc-site/resources/components/previews/transfer-list.tsx
+@@ -0,0 +1,71 @@
++/**
++ * Live preview for TransferList: a representative composition with caller-supplied content.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { TransferList } from "@sdxc/ui/app/transfer-list";
++
++/** A composition the reader can copy. */
++const CODE = `<form method="post">
++    <TransferList>
++        <TransferList.Pane>
++            <TransferList.Legend id="available-languages">Available</TransferList.Legend>
++            <TransferList.List name="available" aria-labelledby="available-languages">
++                <TransferList.Option value="de" selected>German</TransferList.Option>
++                <TransferList.Option value="es" selected>Spanish</TransferList.Option>
++                <TransferList.Option value="fr" disabled>French</TransferList.Option>
++            </TransferList.List>
++        </TransferList.Pane>
++        <TransferList.Actions>
++            <TransferList.Move name="intent" value="add">Assign</TransferList.Move>
++            <TransferList.Move name="intent" value="remove" variant="outline">Remove</TransferList.Move>
++        </TransferList.Actions>
++        <TransferList.Pane>
++            <TransferList.Legend id="assigned-languages">Assigned</TransferList.Legend>
++            <TransferList.List name="assigned" aria-labelledby="assigned-languages">
++                <TransferList.Option value="en">English</TransferList.Option>
++            </TransferList.List>
++        </TransferList.Pane>
++    </TransferList>
++</form>`;
++
++/** The source and live markup for the component page. */
++export default {
++	code: CODE,
++	render: () => (
++		<form method="post">
++			<TransferList>
++				<TransferList.Pane>
++					<TransferList.Legend id="available-languages">Available</TransferList.Legend>
++					<TransferList.List name="available" aria-labelledby="available-languages">
++						<TransferList.Option value="de" selected>
++							German
++						</TransferList.Option>
++						<TransferList.Option value="es" selected>
++							Spanish
++						</TransferList.Option>
++						<TransferList.Option value="fr" disabled>
++							French
++						</TransferList.Option>
++					</TransferList.List>
++				</TransferList.Pane>
++				<TransferList.Actions>
++					<TransferList.Move type="button" disabled name="intent" value="add">
++						Assign
++					</TransferList.Move>
++					<TransferList.Move type="button" disabled name="intent" value="remove" variant="outline">
++						Remove
++					</TransferList.Move>
++				</TransferList.Actions>
++				<TransferList.Pane>
++					<TransferList.Legend id="assigned-languages">Assigned</TransferList.Legend>
++					<TransferList.List name="assigned" aria-labelledby="assigned-languages">
++						<TransferList.Option value="en">English</TransferList.Option>
++					</TransferList.List>
++				</TransferList.Pane>
++			</TransferList>
++		</form>
++	),
++};
+diff --git a/apps/sdxc-site/resources/components/previews/upload-queue.tsx b/apps/sdxc-site/resources/components/previews/upload-queue.tsx
+new file mode 100644
+index 00000000..c96bbad5
+--- /dev/null
++++ b/apps/sdxc-site/resources/components/previews/upload-queue.tsx
+@@ -0,0 +1,72 @@
++/**
++ * Live preview for UploadQueue: a representative composition with caller-supplied content.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { UploadQueue } from "@sdxc/ui/app/upload-queue";
++import { Button } from "@sdxc/ui/button";
++
++/** A composition the reader can copy. */
++const CODE = `<UploadQueue aria-label="File transfers">
++    <UploadQueue.Item>
++        <UploadQueue.Header>
++            <UploadQueue.Name id="brochure-name">brochure.pdf</UploadQueue.Name>
++            <UploadQueue.Meta>2 MB</UploadQueue.Meta>
++        </UploadQueue.Header>
++        <UploadQueue.Status>Uploading</UploadQueue.Status>
++        <UploadQueue.Progress aria-labelledby="brochure-name" value={512} max={2048} />
++        <UploadQueue.Actions><Button type="button" variant="outline" size="sm">Cancel</Button></UploadQueue.Actions>
++    </UploadQueue.Item>
++    <UploadQueue.Item>
++        <UploadQueue.Header><UploadQueue.Name id="image-name">image.png</UploadQueue.Name></UploadQueue.Header>
++        <UploadQueue.Status>Preparing</UploadQueue.Status>
++        <UploadQueue.Progress aria-labelledby="image-name" />
++    </UploadQueue.Item>
++    <UploadQueue.Item>
++        <UploadQueue.Status>Failed</UploadQueue.Status>
++        <UploadQueue.Header><UploadQueue.Name>archive.zip</UploadQueue.Name></UploadQueue.Header>
++        <UploadQueue.Actions><Button type="button" variant="outline" size="sm">Retry</Button></UploadQueue.Actions>
++    </UploadQueue.Item>
++</UploadQueue>`;
++
++/** The source and live markup for the component page. */
++export default {
++	code: CODE,
++	render: () => (
++		<UploadQueue aria-label="File transfers">
++			<UploadQueue.Item>
++				<UploadQueue.Header>
++					<UploadQueue.Name id="brochure-name">brochure.pdf</UploadQueue.Name>
++					<UploadQueue.Meta>2 MB</UploadQueue.Meta>
++				</UploadQueue.Header>
++				<UploadQueue.Status>Uploading</UploadQueue.Status>
++				<UploadQueue.Progress aria-labelledby="brochure-name" value={512} max={2048} />
++				<UploadQueue.Actions>
++					<Button type="button" variant="outline" disabled size="sm">
++						Cancel
++					</Button>
++				</UploadQueue.Actions>
++			</UploadQueue.Item>
++			<UploadQueue.Item>
++				<UploadQueue.Header>
++					<UploadQueue.Name id="image-name">image.png</UploadQueue.Name>
++				</UploadQueue.Header>
++				<UploadQueue.Status>Preparing</UploadQueue.Status>
++				<UploadQueue.Progress aria-labelledby="image-name" />
++			</UploadQueue.Item>
++			<UploadQueue.Item>
++				<UploadQueue.Status>Failed</UploadQueue.Status>
++				<UploadQueue.Header>
++					<UploadQueue.Name>archive.zip</UploadQueue.Name>
++				</UploadQueue.Header>
++				<UploadQueue.Actions>
++					<Button type="button" variant="outline" disabled size="sm">
++						Retry
++					</Button>
++				</UploadQueue.Actions>
++			</UploadQueue.Item>
++		</UploadQueue>
++	),
++};
+diff --git a/packages/ui/README.md b/packages/ui/README.md
+index ffdb3c70..c3262b2b 100644
+--- a/packages/ui/README.md
++++ b/packages/ui/README.md
+@@ -163,6 +163,8 @@ Every export carries JSDoc, so the editor shows each full signature.
+ 
+ - `Form` — a `<form>` taking `issues` from a `parseSafe` result; each field beneath reads its own
+   errors by `name`.
++- `FormErrorSummary` — a named, focusable validation region with `.Title`, `.List`, `.Item` and
++  `.Link` to native control ids; render after validation with your own localized messages.
+ - `Label`, `Description`, `FieldError` — a caption, supporting copy for `aria-describedby`, and a
+   validation message.
+ - `Input`, `TextArea` — native text controls; the area grows with `field-sizing: content`.
+@@ -446,6 +448,14 @@ Dashboard and workspace components.
+   `scrollKey` keys the list's remembered scroll (default the pathname), so pages sharing one list
+   keep it in place.
+ - `ShortcutList` — a `<dl>` of `.Item`s pairing an `.Action` with its `.Keys` caps.
++- `FieldChanges` — labelled before/after values in a responsive review; compose `.Item`,
++  `.Field`, `.Values`, `.Before`, `.After`, `.Label` and `.Value` with arbitrary content in source order.
++- `PermissionMatrix` — native table parts with row and column header ids; `.Check` references both
++  ids, and checked enabled controls submit with the surrounding form. Authorize every change on the server.
++- `TransferList` — form-owned `.Pane`, `.Legend`, `.List` (multiple select), `.Option`, `.Actions`
++  and `.Move` (submitter); the server interprets the requested move and renders the new membership.
++- `UploadQueue` — `.Item`, `.Header`, `.Name`, `.Meta`, `.Status`, `.Progress` and `.Actions`
++  render an application-owned transfer state; the native progress indicator accepts bytes or an unknown value.
+ - `FileTrigger`, `DropZone` — a button opening the file picker, and a drop target, both over a
+   native file input.
+ - `DragSession<Data>()` — the dragged `source`, the `target` under the pointer with its
+diff --git a/packages/ui/src/app/compound-additions.test.tsx b/packages/ui/src/app/compound-additions.test.tsx
+new file mode 100644
+index 00000000..cacf0b0f
+--- /dev/null
++++ b/packages/ui/src/app/compound-additions.test.tsx
+@@ -0,0 +1,226 @@
++/**
++ * Server rendering contracts for compound form, transfer, review and permission surfaces.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import { renderToString } from "@remix-run/component/server";
++import { expect, test } from "vitest";
++
++import { FormErrorSummary } from "../components/form-error-summary.js";
++
++import { FieldChanges } from "./field-changes.js";
++import { PermissionMatrix } from "./permission-matrix.js";
++import { TransferList } from "./transfer-list.js";
++import { UploadQueue } from "./upload-queue.js";
++
++test("FormErrorSummary renders its native contract on the server", async () => {
++	let html = String(
++		await renderToString(
++			<form method="post">
++				<FormErrorSummary aria-labelledby="errors-heading">
++					<FormErrorSummary.Title id="errors-heading" level={2}>
++						Check the form
++					</FormErrorSummary.Title>
++					<FormErrorSummary.List>
++						<FormErrorSummary.Item>
++							<FormErrorSummary.Link href="#email">Enter your email address.</FormErrorSummary.Link>
++						</FormErrorSummary.Item>
++						<FormErrorSummary.Item>Review the highlighted fields.</FormErrorSummary.Item>
++					</FormErrorSummary.List>
++				</FormErrorSummary>
++				<label htmlFor="email">Email address</label>
++				<input id="email" name="email" type="email" aria-invalid="true" />
++			</form>,
++		),
++	);
++	expect(html).toContain('aria-labelledby="errors-heading"');
++	expect(html).toContain('href="#email"');
++	expect(html).toContain('tabindex="-1"');
++});
++
++test("UploadQueue renders its native contract on the server", async () => {
++	let html = String(
++		await renderToString(
++			<UploadQueue aria-label="File transfers">
++				<UploadQueue.Item>
++					<UploadQueue.Header>
++						<UploadQueue.Name id="brochure-name">brochure.pdf</UploadQueue.Name>
++						<UploadQueue.Meta>2 MB</UploadQueue.Meta>
++					</UploadQueue.Header>
++					<UploadQueue.Status>Uploading</UploadQueue.Status>
++					<UploadQueue.Progress aria-labelledby="brochure-name" value={512} max={2048} />
++					<UploadQueue.Actions>
++						<button type="button">Cancel</button>
++					</UploadQueue.Actions>
++				</UploadQueue.Item>
++				<UploadQueue.Item>
++					<UploadQueue.Header>
++						<UploadQueue.Name id="image-name">image.png</UploadQueue.Name>
++					</UploadQueue.Header>
++					<UploadQueue.Status>Preparing</UploadQueue.Status>
++					<UploadQueue.Progress aria-labelledby="image-name" />
++				</UploadQueue.Item>
++				<UploadQueue.Item>
++					<UploadQueue.Status>Failed</UploadQueue.Status>
++					<UploadQueue.Header>
++						<UploadQueue.Name>archive.zip</UploadQueue.Name>
++					</UploadQueue.Header>
++					<UploadQueue.Actions>
++						<button type="button">Retry</button>
++					</UploadQueue.Actions>
++				</UploadQueue.Item>
++			</UploadQueue>,
++		),
++	);
++	expect(html).toContain("<progress");
++	expect(html).toContain('value="512"');
++	expect(html).toContain('aria-labelledby="image-name"');
++});
++
++test("FieldChanges renders its native contract on the server", async () => {
++	let html = String(
++		await renderToString(
++			<FieldChanges>
++				<FieldChanges.Item aria-labelledby="title-field">
++					<FieldChanges.Field id="title-field" level={2}>
++						Product title
++					</FieldChanges.Field>
++					<FieldChanges.Values>
++						<FieldChanges.Before>
++							<FieldChanges.Label>Previous</FieldChanges.Label>
++							<FieldChanges.Value>Oak chair</FieldChanges.Value>
++						</FieldChanges.Before>
++						<FieldChanges.After>
++							<FieldChanges.Label>Proposed</FieldChanges.Label>
++							<FieldChanges.Value>Solid oak chair</FieldChanges.Value>
++						</FieldChanges.After>
++					</FieldChanges.Values>
++				</FieldChanges.Item>
++				<FieldChanges.Item aria-labelledby="price-field">
++					<FieldChanges.Field id="price-field" level={2}>
++						Price
++					</FieldChanges.Field>
++					<FieldChanges.Values>
++						<FieldChanges.After>
++							<FieldChanges.Label>Proposed</FieldChanges.Label>
++							<FieldChanges.Value>€120</FieldChanges.Value>
++						</FieldChanges.After>
++						<FieldChanges.Before>
++							<FieldChanges.Label>Previous</FieldChanges.Label>
++							<FieldChanges.Value>€110</FieldChanges.Value>
++						</FieldChanges.Before>
++					</FieldChanges.Values>
++					<button type="button">Review change</button>
++				</FieldChanges.Item>
++			</FieldChanges>,
++		),
++	);
++	expect(html).toContain('data-slot="field-changes-before"');
++	expect(html.indexOf("Oak chair")).toBeLessThan(html.indexOf("Solid oak chair"));
++	expect(html).toContain('aria-labelledby="price-field"');
++});
++
++test("PermissionMatrix renders its native contract on the server", async () => {
++	let html = String(
++		await renderToString(
++			<form method="post">
++				<PermissionMatrix.Scroll>
++					<PermissionMatrix aria-label="Role permissions">
++						<PermissionMatrix.Header>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.Corner>Permission</PermissionMatrix.Corner>
++								<PermissionMatrix.Column id="matrix-editor">Editor</PermissionMatrix.Column>
++								<PermissionMatrix.Column id="matrix-reader">Reader</PermissionMatrix.Column>
++							</PermissionMatrix.Row>
++						</PermissionMatrix.Header>
++						<PermissionMatrix.Body>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.RowHeader id="matrix-read">Read</PermissionMatrix.RowHeader>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="editor:read"
++										rowHeaderId="matrix-read"
++										columnHeaderId="matrix-editor"
++										defaultChecked
++									/>
++								</PermissionMatrix.Cell>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="reader:read"
++										rowHeaderId="matrix-read"
++										columnHeaderId="matrix-reader"
++										defaultChecked
++										disabled
++									/>
++								</PermissionMatrix.Cell>
++							</PermissionMatrix.Row>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.RowHeader id="matrix-edit">Edit</PermissionMatrix.RowHeader>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="editor:edit"
++										rowHeaderId="matrix-edit"
++										columnHeaderId="matrix-editor"
++									/>
++								</PermissionMatrix.Cell>
++								<PermissionMatrix.Cell>Not available</PermissionMatrix.Cell>
++							</PermissionMatrix.Row>
++						</PermissionMatrix.Body>
++					</PermissionMatrix>
++				</PermissionMatrix.Scroll>
++			</form>,
++		),
++	);
++	expect(html).toContain('scope="row"');
++	expect(html).toContain('scope="col"');
++	expect(html).toContain('aria-labelledby="matrix-edit matrix-editor"');
++	expect(html).not.toContain("aria-checked=");
++});
++
++test("TransferList renders its native contract on the server", async () => {
++	let html = String(
++		await renderToString(
++			<form method="post">
++				<TransferList>
++					<TransferList.Pane>
++						<TransferList.Legend id="available-languages">Available</TransferList.Legend>
++						<TransferList.List name="available" aria-labelledby="available-languages">
++							<TransferList.Option value="de" selected>
++								German
++							</TransferList.Option>
++							<TransferList.Option value="es" selected>
++								Spanish
++							</TransferList.Option>
++							<TransferList.Option value="fr" disabled>
++								French
++							</TransferList.Option>
++						</TransferList.List>
++					</TransferList.Pane>
++					<TransferList.Actions>
++						<TransferList.Move name="intent" value="add">
++							Assign
++						</TransferList.Move>
++						<TransferList.Move name="intent" value="remove" variant="outline">
++							Remove
++						</TransferList.Move>
++					</TransferList.Actions>
++					<TransferList.Pane>
++						<TransferList.Legend id="assigned-languages">Assigned</TransferList.Legend>
++						<TransferList.List name="assigned" aria-labelledby="assigned-languages">
++							<TransferList.Option value="en">English</TransferList.Option>
++						</TransferList.List>
++					</TransferList.Pane>
++				</TransferList>
++			</form>,
++		),
++	);
++	expect(html).toMatch(/<select[^>]*multiple/);
++	expect(html).toContain('name="available"');
++	expect(html).toContain('value="add"');
++	expect(html).toContain('type="submit"');
++});
+diff --git a/packages/ui/src/app/field-changes.browser.test.tsx b/packages/ui/src/app/field-changes.browser.test.tsx
+new file mode 100644
+index 00000000..b217a6e2
+--- /dev/null
++++ b/packages/ui/src/app/field-changes.browser.test.tsx
+@@ -0,0 +1,84 @@
++/**
++ * Browser contracts for FieldChanges: native semantics, caller order and form or layout behavior.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { RenderResult } from "@remix-run/component/test";
++import type {} from "@vitest/browser-playwright";
++
++import { render } from "@remix-run/component/test";
++import { afterEach, beforeEach, expect, test } from "vitest";
++
++import { FieldChanges } from "./field-changes.js";
++
++import "../theme.css";
++
++let mounted: RenderResult | undefined;
++let host: HTMLDivElement;
++
++beforeEach(() => {
++	mounted = render(
++		<div style={{ inlineSize: "560px" }}>
++			<FieldChanges>
++				<FieldChanges.Item aria-labelledby="title-field">
++					<FieldChanges.Field id="title-field" level={2}>
++						Product title
++					</FieldChanges.Field>
++					<FieldChanges.Values>
++						<FieldChanges.Before>
++							<FieldChanges.Label>Previous</FieldChanges.Label>
++							<FieldChanges.Value>Oak chair</FieldChanges.Value>
++						</FieldChanges.Before>
++						<FieldChanges.After>
++							<FieldChanges.Label>Proposed</FieldChanges.Label>
++							<FieldChanges.Value>Solid oak chair</FieldChanges.Value>
++						</FieldChanges.After>
++					</FieldChanges.Values>
++				</FieldChanges.Item>
++				<FieldChanges.Item aria-labelledby="price-field">
++					<FieldChanges.Field id="price-field" level={2}>
++						Price
++					</FieldChanges.Field>
++					<FieldChanges.Values>
++						<FieldChanges.After>
++							<FieldChanges.Label>Proposed</FieldChanges.Label>
++							<FieldChanges.Value>€120</FieldChanges.Value>
++						</FieldChanges.After>
++						<FieldChanges.Before>
++							<FieldChanges.Label>Previous</FieldChanges.Label>
++							<FieldChanges.Value>€110</FieldChanges.Value>
++						</FieldChanges.Before>
++					</FieldChanges.Values>
++					<button type="button">Review change</button>
++				</FieldChanges.Item>
++			</FieldChanges>
++		</div>,
++	);
++	host = mounted.container.querySelector("div")!;
++});
++
++afterEach(() => {
++	mounted?.cleanup();
++	mounted = undefined;
++});
++
++test("keeps before and after in the written order and accepts actions", () => {
++	let groups = host.querySelectorAll('[data-slot="field-changes-values"]');
++	expect(groups[0]?.firstElementChild?.getAttribute("data-slot")).toBe("field-changes-before");
++	expect(groups[1]?.firstElementChild?.getAttribute("data-slot")).toBe("field-changes-after");
++	expect(host.querySelector("button")?.textContent).toBe("Review change");
++	expect(host.querySelector("h2")?.textContent).toBe("Product title");
++});
++test("lays values alongside each other then stacks them without reordering", () => {
++	let group = host.querySelector<HTMLElement>('[data-slot="field-changes-values"]')!;
++	let [before, after] = [...group.children];
++	host.style.inlineSize = "560px";
++	expect(before!.getBoundingClientRect().top).toBeCloseTo(after!.getBoundingClientRect().top, 0);
++	host.style.inlineSize = "200px";
++	expect(before!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
++		after!.getBoundingClientRect().top,
++	);
++	expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth + 1);
++});
+diff --git a/packages/ui/src/app/field-changes.tsx b/packages/ui/src/app/field-changes.tsx
+new file mode 100644
+index 00000000..abb4cf02
+--- /dev/null
++++ b/packages/ui/src/app/field-changes.tsx
+@@ -0,0 +1,242 @@
++/**
++ * A structured review of field-level changes, with labelled before and after
++ * values that wrap into a single column without changing their reading order.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { Heading } from "../components/heading.js";
++
++/** Props for {@link FieldChanges} and its parts. */
++export namespace FieldChanges {
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native `<section>` attributes and the mix passthrough. */
++	export interface ItemProps extends TagProps<"section"> {}
++	/** Heading attributes and semantic level. */
++	export interface FieldProps extends Heading.Props {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface ValuesProps extends TagProps<"div"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface BeforeProps extends TagProps<"div"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface AfterProps extends TagProps<"div"> {}
++	/** Native `<span>` attributes and the mix passthrough. */
++	export interface LabelProps extends TagProps<"span"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface ValueProps extends TagProps<"div"> {}
++}
++
++/**
++ * A stack of independently labelled field changes.
++ * @example
++ * <FieldChanges>
++ *     <FieldChanges.Item aria-labelledby="changed-title">
++ *         <FieldChanges.Field id="changed-title">Title</FieldChanges.Field>
++ *         <FieldChanges.Values>
++ *             <FieldChanges.Before><FieldChanges.Label>Before</FieldChanges.Label><FieldChanges.Value>Draft</FieldChanges.Value></FieldChanges.Before>
++ *             <FieldChanges.After><FieldChanges.Label>After</FieldChanges.Label><FieldChanges.Value>Published</FieldChanges.Value></FieldChanges.After>
++ *         </FieldChanges.Values>
++ *     </FieldChanges.Item>
++ * </FieldChanges>
++ */
++export function FieldChanges(handle: Handle<FieldChanges.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="field-changes"
++				mix={mergeMix(
++					[raw({ display: "grid", gap: "var(--ui-field-changes-gap, 1rem)", minInlineSize: "0" })],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * A change to one field; aria-labelledby can name it by its heading.
++ */
++FieldChanges.Item = function FieldChangesItem(handle: Handle<FieldChanges.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<section
++				{...rest}
++				data-slot="field-changes-item"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "0.5rem",
++							minInlineSize: "0",
++							paddingBlockEnd: "0.75rem",
++							borderBlockEnd: "1px solid var(--ui-neutral-border)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The field name follows the semantic heading depth.
++ */
++FieldChanges.Field = function FieldChangesField(handle: Handle<FieldChanges.FieldProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<Heading
++				{...rest}
++				data-slot="field-changes-field"
++				mix={[raw({ margin: "0", fontSize: "0.9375rem" }), mix]}
++			/>
++		);
++	};
++};
++
++/**
++ * Values align in equal-width columns when space allows and otherwise flow in DOM order.
++ */
++FieldChanges.Values = function FieldChangesValues(handle: Handle<FieldChanges.ValuesProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="field-changes-values"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gridTemplateColumns:
++								"repeat(auto-fit, minmax(min(100%, var(--ui-field-changes-min, 12rem)), 1fr))",
++							gap: "0.5rem",
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The earlier value; include a visible label so tone is only supplementary.
++ */
++FieldChanges.Before = function FieldChangesBefore(handle: Handle<FieldChanges.BeforeProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="field-changes-before"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							alignContent: "start",
++							gap: "0.375rem",
++							minInlineSize: "0",
++							padding: "var(--ui-field-changes-padding, 0.75rem)",
++							border: "1px solid var(--ui-danger-border)",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							backgroundColor: "var(--ui-danger-bg-tint)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The proposed or later value, with its own visible label and arbitrary content.
++ */
++FieldChanges.After = function FieldChangesAfter(handle: Handle<FieldChanges.AfterProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="field-changes-after"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							alignContent: "start",
++							gap: "0.375rem",
++							minInlineSize: "0",
++							padding: "var(--ui-field-changes-padding, 0.75rem)",
++							border: "1px solid var(--ui-success-border)",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							backgroundColor: "var(--ui-success-bg-tint)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * A visible caller-supplied label distinguishes before and after independent of color.
++ */
++FieldChanges.Label = function FieldChangesLabel(handle: Handle<FieldChanges.LabelProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="field-changes-label"
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.8125rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * A value can hold text, numbers, media or another component.
++ */
++FieldChanges.Value = function FieldChangesValue(handle: Handle<FieldChanges.ValueProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="field-changes-value"
++				mix={mergeMix(
++					[
++						raw({
++							overflowWrap: "anywhere",
++							color: "var(--ui-neutral-fg-emphasis)",
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/app/index.ts b/packages/ui/src/app/index.ts
+index 299df878..635185e8 100644
+--- a/packages/ui/src/app/index.ts
++++ b/packages/ui/src/app/index.ts
+@@ -31,6 +31,7 @@ export * from "./drop-indicator.js";
+ export * from "./drop-zone.js";
+ export * from "./editor-layout.js";
+ export * from "./empty.js";
++export * from "./field-changes.js";
+ export * from "./file-trigger.js";
+ export * from "./filter-bar.js";
+ export * from "./filter-menu.js";
+@@ -83,6 +84,7 @@ export * from "./mixins/tree-filter.js";
+ export { TREE_NAVIGATION_ROW_SELECTOR, treeNavigation } from "./mixins/tree-navigation.js";
+ export * from "./optimistic-toggle.js";
+ export * from "./page-header.js";
++export * from "./permission-matrix.js";
+ export * from "./profile-picker.js";
+ export * from "./range-picker.js";
+ export * from "./resizable.js";
+@@ -109,7 +111,9 @@ export * from "./table.js";
+ export * from "./toast.js";
+ export * from "./toasts.js";
+ export * from "./toolbar.js";
++export * from "./transfer-list.js";
+ export * from "./tree.js";
++export * from "./upload-queue.js";
+ export * from "./utils/chart-marker-indices.js";
+ export * from "./utils/chart-path.js";
+ export * from "./utils/chart-scale.js";
+diff --git a/packages/ui/src/app/permission-matrix.browser.test.tsx b/packages/ui/src/app/permission-matrix.browser.test.tsx
+new file mode 100644
+index 00000000..ef74fee0
+--- /dev/null
++++ b/packages/ui/src/app/permission-matrix.browser.test.tsx
+@@ -0,0 +1,112 @@
++/**
++ * Browser contracts for PermissionMatrix: native semantics, caller order and form or layout behavior.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { RenderResult } from "@remix-run/component/test";
++import type {} from "@vitest/browser-playwright";
++
++import { render } from "@remix-run/component/test";
++import { afterEach, beforeEach, expect, test } from "vitest";
++
++import { PermissionMatrix } from "./permission-matrix.js";
++
++import "../theme.css";
++
++let mounted: RenderResult | undefined;
++let host: HTMLDivElement;
++
++beforeEach(() => {
++	mounted = render(
++		<div style={{ inlineSize: "560px" }}>
++			<form method="post">
++				<PermissionMatrix.Scroll>
++					<PermissionMatrix aria-label="Role permissions">
++						<PermissionMatrix.Header>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.Corner>Permission</PermissionMatrix.Corner>
++								<PermissionMatrix.Column id="matrix-editor">Editor</PermissionMatrix.Column>
++								<PermissionMatrix.Column id="matrix-reader">Reader</PermissionMatrix.Column>
++							</PermissionMatrix.Row>
++						</PermissionMatrix.Header>
++						<PermissionMatrix.Body>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.RowHeader id="matrix-read">Read</PermissionMatrix.RowHeader>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="editor:read"
++										rowHeaderId="matrix-read"
++										columnHeaderId="matrix-editor"
++										defaultChecked
++									/>
++								</PermissionMatrix.Cell>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="reader:read"
++										rowHeaderId="matrix-read"
++										columnHeaderId="matrix-reader"
++										defaultChecked
++										disabled
++									/>
++								</PermissionMatrix.Cell>
++							</PermissionMatrix.Row>
++							<PermissionMatrix.Row>
++								<PermissionMatrix.RowHeader id="matrix-edit">Edit</PermissionMatrix.RowHeader>
++								<PermissionMatrix.Cell>
++									<PermissionMatrix.Check
++										name="granted"
++										value="editor:edit"
++										rowHeaderId="matrix-edit"
++										columnHeaderId="matrix-editor"
++									/>
++								</PermissionMatrix.Cell>
++								<PermissionMatrix.Cell>Not available</PermissionMatrix.Cell>
++							</PermissionMatrix.Row>
++						</PermissionMatrix.Body>
++					</PermissionMatrix>
++				</PermissionMatrix.Scroll>
++			</form>
++		</div>,
++	);
++	host = mounted.container.querySelector("div")!;
++});
++
++afterEach(() => {
++	mounted?.cleanup();
++	mounted = undefined;
++});
++
++test("uses real column and row headers and names each checkbox from both axes", () => {
++	expect(host.querySelector("#matrix-editor")?.getAttribute("scope")).toBe("col");
++	expect(host.querySelector("#matrix-read")?.getAttribute("scope")).toBe("row");
++	let input = host.querySelector<HTMLInputElement>('input[value="editor:edit"]')!;
++	expect(input.getAttribute("aria-labelledby")).toBe("matrix-edit matrix-editor");
++	expect(input.hasAttribute("aria-checked")).toBe(false);
++});
++test("submits checked editable capabilities using native form behavior", () => {
++	let form = host.querySelector("form")!;
++	let read = form.querySelector<HTMLInputElement>('input[value="editor:read"]')!;
++	let edit = form.querySelector<HTMLInputElement>('input[value="editor:edit"]')!;
++	expect(read.checked).toBe(true);
++	expect(new FormData(form).getAll("granted")).toEqual(["editor:read"]);
++	edit.click();
++	expect(edit.checked).toBe(true);
++	expect(new FormData(form).getAll("granted")).toEqual(["editor:read", "editor:edit"]);
++	read.click();
++	expect(new FormData(form).getAll("granted")).toEqual(["editor:edit"]);
++});
++
++test("centers checkboxes beneath their role headings", () => {
++	for (let role of ["editor", "reader"]) {
++		let heading = host.querySelector<HTMLElement>(`#matrix-${role}`)!;
++		let input = host.querySelector<HTMLInputElement>(`input[value="${role}:read"]`)!;
++		let box = input.closest("label")!.querySelector<HTMLElement>('[data-slot="box"]')!;
++		let head = heading.getBoundingClientRect();
++		let check = box.getBoundingClientRect();
++		expect(check.x + check.width / 2).toBeCloseTo(head.x + head.width / 2, 0);
++	}
++});
+diff --git a/packages/ui/src/app/permission-matrix.tsx b/packages/ui/src/app/permission-matrix.tsx
+new file mode 100644
+index 00000000..f8ec9c52
+--- /dev/null
++++ b/packages/ui/src/app/permission-matrix.tsx
+@@ -0,0 +1,182 @@
++/**
++ * A role-by-capability editor built on native table and checkbox semantics.
++ * Every editable cell is named from its row and column headings.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle } from "@remix-run/component";
++
++import { raw } from "@sdxc/u/general";
++
++import { Checkbox } from "../components/checkbox.js";
++
++import { Table } from "./table.js";
++
++/** Props for {@link PermissionMatrix} and its parts. */
++export namespace PermissionMatrix {
++	/** Native table and layout attributes, including a name for its contents. */
++	export interface Props extends Table.Props {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface ScrollProps extends Table.ContainerProps {}
++	/** Native `<thead>` attributes and the mix passthrough. */
++	export interface HeaderProps extends Table.HeaderProps {}
++	/** Native `<tbody>` attributes and the mix passthrough. */
++	export interface BodyProps extends Table.BodyProps {}
++	/** Native `<tr>` attributes and the mix passthrough. */
++	export interface RowProps extends Table.RowProps {}
++	/** Native `<th>` attributes and the mix passthrough. */
++	export interface CornerProps extends Table.ColumnProps {}
++	/** A role heading identified for checkbox name references. */
++	export interface ColumnProps extends Omit<Table.ColumnProps, "scope" | "sortDirection"> {
++		/** Unique id for checkboxes under this role. */
++		id: string;
++	}
++	/** A capability heading identified for checkbox name references. */
++	export interface RowHeaderProps extends Omit<Table.ColumnProps, "scope" | "sortDirection"> {
++		/** Unique id for checkboxes in this row. */
++		id: string;
++	}
++	/** Native `<td>` attributes and the mix passthrough. */
++	export interface CellProps extends Table.CellProps {}
++	/** A native checkbox with an accessible name assembled from both axes. */
++	export interface CheckProps extends Omit<
++		Checkbox.Props,
++		"children" | "role" | "aria-label" | "aria-labelledby"
++	> {
++		/** Id of the capability heading. */
++		rowHeaderId: string;
++		/** Id of the role heading. */
++		columnHeaderId: string;
++		/** Successful form-control name. */
++		name: string;
++		/** Application-owned permission identifier. */
++		value: string;
++	}
++}
++
++/**
++ * A matrix uses the existing table layout and pins the first column by default.
++ * @example
++ * <PermissionMatrix.Scroll>
++ *     <PermissionMatrix aria-label="Permissions">
++ *         <PermissionMatrix.Header><PermissionMatrix.Row><PermissionMatrix.Corner>Capability</PermissionMatrix.Corner><PermissionMatrix.Column id="editor">Editor</PermissionMatrix.Column></PermissionMatrix.Row></PermissionMatrix.Header>
++ *         <PermissionMatrix.Body><PermissionMatrix.Row><PermissionMatrix.RowHeader id="edit">Edit</PermissionMatrix.RowHeader><PermissionMatrix.Cell><PermissionMatrix.Check name="granted" value="editor:edit" rowHeaderId="edit" columnHeaderId="editor" /></PermissionMatrix.Cell></PermissionMatrix.Row></PermissionMatrix.Body>
++ *     </PermissionMatrix>
++ * </PermissionMatrix.Scroll>
++ */
++export function PermissionMatrix(handle: Handle<PermissionMatrix.Props>) {
++	return () => {
++		let { pinFirstColumn, ...rest } = handle.props;
++		return <Table {...rest} pinFirstColumn={pinFirstColumn ?? true} />;
++	};
++}
++
++/**
++ * A scrollable region keeps wide permission sets within their available space.
++ */
++PermissionMatrix.Scroll = function PermissionMatrixScroll(
++	handle: Handle<PermissionMatrix.ScrollProps>,
++) {
++	return () => {
++		return <Table.Container {...handle.props} />;
++	};
++};
++
++/**
++ * The role headings occupy the native table header.
++ */
++PermissionMatrix.Header = function PermissionMatrixHeader(
++	handle: Handle<PermissionMatrix.HeaderProps>,
++) {
++	return () => {
++		return <Table.Header {...handle.props} />;
++	};
++};
++
++/**
++ * The capabilities occupy the native table body.
++ */
++PermissionMatrix.Body = function PermissionMatrixBody(handle: Handle<PermissionMatrix.BodyProps>) {
++	return () => {
++		return <Table.Body {...handle.props} />;
++	};
++};
++
++/**
++ * Cells follow caller-defined role order.
++ */
++PermissionMatrix.Row = function PermissionMatrixRow(handle: Handle<PermissionMatrix.RowProps>) {
++	return () => {
++		return <Table.Row {...handle.props} />;
++	};
++};
++
++/**
++ * The heading for the capability axis.
++ */
++PermissionMatrix.Corner = function PermissionMatrixCorner(
++	handle: Handle<PermissionMatrix.CornerProps>,
++) {
++	return () => {
++		return <Table.Column {...handle.props} />;
++	};
++};
++
++/**
++ * A column heading identifies a role and centers its controls.
++ */
++PermissionMatrix.Column = function PermissionMatrixColumn(
++	handle: Handle<PermissionMatrix.ColumnProps>,
++) {
++	return () => {
++		let { align, ...rest } = handle.props;
++		return <Table.Column {...rest} scope="col" align={align ?? "center"} />;
++	};
++};
++
++/**
++ * A native row header identifies the capability across role cells.
++ */
++PermissionMatrix.RowHeader = function PermissionMatrixRowHeader(
++	handle: Handle<PermissionMatrix.RowHeaderProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return <Table.Column {...rest} scope="row" mix={[raw({ fontWeight: "600" }), mix]} />;
++	};
++};
++
++/**
++ * A cell centers controls and also accepts read-only content.
++ */
++PermissionMatrix.Cell = function PermissionMatrixCell(handle: Handle<PermissionMatrix.CellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<Table.Cell
++				{...rest}
++				mix={[
++					raw({
++						textAlign: "center",
++						"& > label": { display: "flex", inlineSize: "fit-content", marginInline: "auto" },
++					}),
++					mix,
++				]}
++			/>
++		);
++	};
++};
++
++/**
++ * Each checkbox's accessible name uses both headings; its current state is native.
++ */
++PermissionMatrix.Check = function PermissionMatrixCheck(
++	handle: Handle<PermissionMatrix.CheckProps>,
++) {
++	return () => {
++		let { rowHeaderId, columnHeaderId, ...rest } = handle.props;
++		return <Checkbox {...rest} aria-labelledby={`${rowHeaderId} ${columnHeaderId}`} />;
++	};
++};
+diff --git a/packages/ui/src/app/transfer-list.browser.test.tsx b/packages/ui/src/app/transfer-list.browser.test.tsx
+new file mode 100644
+index 00000000..02d510de
+--- /dev/null
++++ b/packages/ui/src/app/transfer-list.browser.test.tsx
+@@ -0,0 +1,90 @@
++/**
++ * Browser contracts for TransferList: native semantics, caller order and form or layout behavior.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { RenderResult } from "@remix-run/component/test";
++import type {} from "@vitest/browser-playwright";
++
++import { render } from "@remix-run/component/test";
++import { afterEach, beforeEach, expect, test } from "vitest";
++
++import { TransferList } from "./transfer-list.js";
++
++import "../theme.css";
++
++let mounted: RenderResult | undefined;
++let host: HTMLDivElement;
++
++beforeEach(() => {
++	mounted = render(
++		<div style={{ inlineSize: "560px" }}>
++			<form method="post">
++				<TransferList>
++					<TransferList.Pane>
++						<TransferList.Legend id="available-languages">Available</TransferList.Legend>
++						<TransferList.List name="available" aria-labelledby="available-languages">
++							<TransferList.Option value="de" selected>
++								German
++							</TransferList.Option>
++							<TransferList.Option value="es" selected>
++								Spanish
++							</TransferList.Option>
++							<TransferList.Option value="fr" disabled>
++								French
++							</TransferList.Option>
++						</TransferList.List>
++					</TransferList.Pane>
++					<TransferList.Actions>
++						<TransferList.Move name="intent" value="add">
++							Assign
++						</TransferList.Move>
++						<TransferList.Move name="intent" value="remove" variant="outline">
++							Remove
++						</TransferList.Move>
++					</TransferList.Actions>
++					<TransferList.Pane>
++						<TransferList.Legend id="assigned-languages">Assigned</TransferList.Legend>
++						<TransferList.List name="assigned" aria-labelledby="assigned-languages">
++							<TransferList.Option value="en">English</TransferList.Option>
++						</TransferList.List>
++					</TransferList.Pane>
++				</TransferList>
++			</form>
++		</div>,
++	);
++	host = mounted.container.querySelector("div")!;
++});
++
++afterEach(() => {
++	mounted?.cleanup();
++	mounted = undefined;
++});
++
++test("submits multiple selected values and only the clicked move intent", () => {
++	let form = host.querySelector("form")!;
++	let [available, assigned] = [...form.querySelectorAll("select")];
++	let add = form.querySelector<HTMLButtonElement>('button[value="add"]')!;
++	expect(available!.multiple).toBe(true);
++	expect(assigned!.multiple).toBe(true);
++	expect(available!.getAttribute("aria-labelledby")).toBe("available-languages");
++	let data = new FormData(form, add);
++	expect(data.getAll("available")).toEqual(["de", "es"]);
++	expect(data.getAll("assigned")).toEqual([]);
++	expect(data.getAll("intent")).toEqual(["add"]);
++	expect(available!.querySelector<HTMLOptionElement>('option[value="fr"]')?.disabled).toBe(true);
++});
++test("fits a narrow host without changing the direction controls' DOM order", () => {
++	let root = host.querySelector<HTMLElement>('[data-slot="transfer-list"]')!;
++	let [available, actions, assigned] = [...root.children];
++	host.style.inlineSize = "350px";
++	expect(available!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
++		actions!.getBoundingClientRect().top,
++	);
++	expect(actions!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
++		assigned!.getBoundingClientRect().top,
++	);
++	expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
++});
+diff --git a/packages/ui/src/app/transfer-list.tsx b/packages/ui/src/app/transfer-list.tsx
+new file mode 100644
+index 00000000..02d2cc89
+--- /dev/null
++++ b/packages/ui/src/app/transfer-list.tsx
+@@ -0,0 +1,225 @@
++/**
++ * A pair of native multiple-selection lists for moving items between sets.
++ * Caller-owned forms submit selected values and the chosen move action.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { Button } from "../components/button.js";
++import { warnIfNoAccessibleLabel } from "../utils/warn-if-no-accessible-name.js";
++
++/** Props for {@link TransferList} and its parts. */
++export namespace TransferList {
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native `<fieldset>` attributes and the mix passthrough. */
++	export interface PaneProps extends TagProps<"fieldset"> {}
++	/** Native `<legend>` attributes and the mix passthrough. */
++	export interface LegendProps extends TagProps<"legend"> {}
++	/** A named multiple-selection field with an explicit accessible name. */
++	export interface ListProps extends Omit<
++		TagProps<"select">,
++		"multiple" | "value" | "defaultValue" | "role"
++	> {
++		/** Distinct form field name for this side of the transfer. */
++		name: string;
++	}
++	/** Native `<option>` attributes and the mix passthrough. */
++	export interface OptionProps extends TagProps<"option"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface ActionsProps extends TagProps<"div"> {}
++	/** A form submitter carrying the destination or action. */
++	export interface MoveProps extends Button.Props {
++		/** Form field name for the move action. */
++		name: string;
++		/** Application-specific action value. */
++		value: string;
++	}
++}
++
++/**
++ * Flexible panes and actions follow the written order, wrapping on narrow containers.
++ * @example
++ * <form method="post">
++ *     <TransferList>
++ *         <TransferList.Pane><TransferList.Legend id="available">Available</TransferList.Legend><TransferList.List name="available" aria-labelledby="available"><TransferList.Option value="de">German</TransferList.Option></TransferList.List></TransferList.Pane>
++ *         <TransferList.Actions><TransferList.Move name="intent" value="add">Add</TransferList.Move></TransferList.Actions>
++ *         <TransferList.Pane><TransferList.Legend id="assigned">Assigned</TransferList.Legend><TransferList.List name="assigned" aria-labelledby="assigned" /></TransferList.Pane>
++ *     </TransferList>
++ * </form>
++ */
++export function TransferList(handle: Handle<TransferList.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="transfer-list"
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							container: "ui-transfer-list / inline-size",
++							flexWrap: "wrap",
++							alignItems: "center",
++							gap: "var(--ui-transfer-list-gap, 0.75rem)",
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * A fieldset groups a list and its caller-supplied legend.
++ */
++TransferList.Pane = function TransferListPane(handle: Handle<TransferList.PaneProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<fieldset
++				{...rest}
++				data-slot="transfer-list-pane"
++				mix={mergeMix(
++					[
++						raw({
++							flex: "1 1 var(--ui-transfer-list-pane-min, 12rem)",
++							"@container ui-transfer-list (max-width: 32rem)": { flexBasis: "100%" },
++							minInlineSize: "0",
++							border: "0",
++							margin: "0",
++							padding: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The visible name of one side of the transfer.
++ */
++TransferList.Legend = function TransferListLegend(handle: Handle<TransferList.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				{...rest}
++				data-slot="transfer-list-legend"
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							marginBlockEnd: "0.375rem",
++							padding: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * A native multiple select submits its own selected values; name it with aria-label or aria-labelledby.
++ */
++TransferList.List = function TransferListList(handle: Handle<TransferList.ListProps>) {
++	return () => {
++		let { size, mix, ...rest } = handle.props;
++		warnIfNoAccessibleLabel(
++			handle.props,
++			"TransferList.List: name the list through aria-label or aria-labelledby.",
++		);
++		return (
++			<select
++				{...rest}
++				multiple
++				size={size ?? 6}
++				data-slot="transfer-list-list"
++				mix={mergeMix(
++					[
++						raw({
++							display: "block",
++							inlineSize: "100%",
++							minBlockSize: "var(--ui-transfer-list-height, 10rem)",
++							boxSizing: "border-box",
++							padding: "0.375rem",
++							border: "1px solid var(--ui-neutral-border)",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++							color: "var(--ui-neutral-fg-emphasis)",
++							font: "inherit",
++							"&:focus-visible": {
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One item, with the native selected and disabled states.
++ */
++TransferList.Option = function TransferListOption(handle: Handle<TransferList.OptionProps>) {
++	return () => {
++		return <option {...handle.props} />;
++	};
++};
++
++/**
++ * Move controls stay in tab order and wrap with the panes.
++ */
++TransferList.Actions = function TransferListActions(handle: Handle<TransferList.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="transfer-list-actions"
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexDirection: "column",
++							gap: "0.5rem",
++							flex: "0 1 auto",
++							"@container ui-transfer-list (max-width: 32rem)": {
++								flexBasis: "100%",
++								flexDirection: "row",
++								flexWrap: "wrap",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * A submit button carries the chosen move intent in its name and value.
++ */
++TransferList.Move = function TransferListMove(handle: Handle<TransferList.MoveProps>) {
++	return () => {
++		let { type, ...rest } = handle.props;
++		return <Button {...rest} type={type ?? "submit"} />;
++	};
++};
+diff --git a/packages/ui/src/app/upload-queue.browser.test.tsx b/packages/ui/src/app/upload-queue.browser.test.tsx
+new file mode 100644
+index 00000000..ec89106d
+--- /dev/null
++++ b/packages/ui/src/app/upload-queue.browser.test.tsx
+@@ -0,0 +1,83 @@
++/**
++ * Browser contracts for UploadQueue: native semantics, caller order and form or layout behavior.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { RenderResult } from "@remix-run/component/test";
++import type {} from "@vitest/browser-playwright";
++
++import { render } from "@remix-run/component/test";
++import { afterEach, beforeEach, expect, test } from "vitest";
++
++import { UploadQueue } from "./upload-queue.js";
++
++import "../theme.css";
++
++let mounted: RenderResult | undefined;
++let host: HTMLDivElement;
++
++beforeEach(() => {
++	mounted = render(
++		<div style={{ inlineSize: "560px" }}>
++			<UploadQueue aria-label="File transfers">
++				<UploadQueue.Item>
++					<UploadQueue.Header>
++						<UploadQueue.Name id="brochure-name">brochure.pdf</UploadQueue.Name>
++						<UploadQueue.Meta>2 MB</UploadQueue.Meta>
++					</UploadQueue.Header>
++					<UploadQueue.Status>Uploading</UploadQueue.Status>
++					<UploadQueue.Progress aria-labelledby="brochure-name" value={512} max={2048} />
++					<UploadQueue.Actions>
++						<button type="button">Cancel</button>
++					</UploadQueue.Actions>
++				</UploadQueue.Item>
++				<UploadQueue.Item>
++					<UploadQueue.Header>
++						<UploadQueue.Name id="image-name">image.png</UploadQueue.Name>
++					</UploadQueue.Header>
++					<UploadQueue.Status>Preparing</UploadQueue.Status>
++					<UploadQueue.Progress aria-labelledby="image-name" />
++				</UploadQueue.Item>
++				<UploadQueue.Item>
++					<UploadQueue.Status>Failed</UploadQueue.Status>
++					<UploadQueue.Header>
++						<UploadQueue.Name>archive.zip</UploadQueue.Name>
++					</UploadQueue.Header>
++					<UploadQueue.Actions>
++						<button type="button">Retry</button>
++					</UploadQueue.Actions>
++				</UploadQueue.Item>
++			</UploadQueue>
++		</div>,
++	);
++	host = mounted.container.querySelector("div")!;
++});
++
++afterEach(() => {
++	mounted?.cleanup();
++	mounted = undefined;
++});
++
++test("renders both determinate and indeterminate native progress", () => {
++	let [known, unknown] = [...host.querySelectorAll("progress")];
++	expect(known!.value).toBe(512);
++	expect(known!.max).toBe(2048);
++	expect(known!.position).toBe(0.25);
++	expect(known!.getAttribute("aria-labelledby")).toBe("brochure-name");
++	expect(unknown!.matches(":indeterminate")).toBe(true);
++});
++test("permits alternate part order and a failed transfer without progress", () => {
++	let failed = host.querySelectorAll("li")[2]!;
++	expect(failed.firstElementChild?.getAttribute("data-slot")).toBe("upload-queue-status");
++	expect(failed.querySelector("progress")).toBeNull();
++	expect(failed.querySelector("button")?.textContent).toBe("Retry");
++});
++test("wraps transfer identity within a narrow container", () => {
++	let list = host.querySelector("ul")!;
++	let name = list.querySelector<HTMLElement>('[data-slot="upload-queue-name"]')!;
++	name.textContent = "a".repeat(100) + ".pdf";
++	host.style.inlineSize = "180px";
++	expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
++});
+diff --git a/packages/ui/src/app/upload-queue.tsx b/packages/ui/src/app/upload-queue.tsx
+new file mode 100644
+index 00000000..7513ba20
+--- /dev/null
++++ b/packages/ui/src/app/upload-queue.tsx
+@@ -0,0 +1,223 @@
++/**
++ * A list of file transfers with independent status, byte progress and actions.
++ * Each item is supplied by the caller, so uploads and downloads share the layout.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { ProgressBar } from "../components/progress-bar.js";
++
++/** Props for {@link UploadQueue} and its parts. */
++export namespace UploadQueue {
++	/** Native `<ul>` attributes and the mix passthrough. */
++	export interface Props extends TagProps<"ul"> {}
++	/** Native `<li>` attributes and the mix passthrough. */
++	export interface ItemProps extends TagProps<"li"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface HeaderProps extends TagProps<"div"> {}
++	/** Native `<span>` attributes and the mix passthrough. */
++	export interface NameProps extends TagProps<"span"> {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface MetaProps extends TagProps<"div"> {}
++	/** Native `<span>` attributes and the mix passthrough. */
++	export interface StatusProps extends TagProps<"span"> {}
++	/** Native progress, named by the file or a caller-supplied label. */
++	export interface ProgressProps extends ProgressBar.IndicatorProps {}
++	/** Native `<div>` attributes and the mix passthrough. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/**
++ * A list of transfers in caller-supplied order.
++ * @example
++ * <UploadQueue aria-label="Uploads">
++ *     <UploadQueue.Item>
++ *         <UploadQueue.Header><UploadQueue.Name id="file">brochure.pdf</UploadQueue.Name></UploadQueue.Header>
++ *         <UploadQueue.Status>Uploading</UploadQueue.Status>
++ *         <UploadQueue.Progress aria-labelledby="file" value={512} max={1024} />
++ *         <UploadQueue.Actions><button type="button">Cancel</button></UploadQueue.Actions>
++ *     </UploadQueue.Item>
++ * </UploadQueue>
++ */
++export function UploadQueue(handle: Handle<UploadQueue.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				{...rest}
++				data-slot="upload-queue"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "var(--ui-upload-queue-gap, 0.625rem)",
++							margin: "0",
++							padding: "0",
++							"& > li::marker": { content: '""' },
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * A single transfer with flexible content, progress and controls.
++ */
++UploadQueue.Item = function UploadQueueItem(handle: Handle<UploadQueue.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				{...rest}
++				data-slot="upload-queue-item"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "0.5rem",
++							minInlineSize: "0",
++							padding: "var(--ui-upload-queue-item-padding, 0.75rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * File identity and metadata wrap as the available space narrows.
++ */
++UploadQueue.Header = function UploadQueueHeader(handle: Handle<UploadQueue.HeaderProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="upload-queue-header"
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "baseline",
++							justifyContent: "space-between",
++							gap: "0.375rem",
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * Long and unbroken names wrap instead of widening the queue.
++ */
++UploadQueue.Name = function UploadQueueName(handle: Handle<UploadQueue.NameProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="upload-queue-name"
++				mix={mergeMix(
++					[
++						raw({
++							fontWeight: "600",
++							overflowWrap: "anywhere",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * Optional media type, byte count or destination.
++ */
++UploadQueue.Meta = function UploadQueueMeta(handle: Handle<UploadQueue.MetaProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="upload-queue-meta"
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							gap: "0.375rem",
++							fontSize: "0.875rem",
++							color: "var(--ui-neutral-fg-muted)",
++							overflowWrap: "anywhere",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * Visible status copy from the transfer owner; opt into live announcements on meaningful changes.
++ */
++UploadQueue.Status = function UploadQueueStatus(handle: Handle<UploadQueue.StatusProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="upload-queue-status"
++				mix={mergeMix([raw({ fontSize: "0.875rem", overflowWrap: "anywhere" })], mix)}
++			/>
++		);
++	};
++};
++
++/**
++ * The transfer's native byte progress; omit value while its completion is unknown.
++ */
++UploadQueue.Progress = function UploadQueueProgress(handle: Handle<UploadQueue.ProgressProps>) {
++	return () => {
++		return <ProgressBar.Indicator {...handle.props} data-slot="upload-queue-progress" />;
++	};
++};
++
++/**
++ * Controls remain reachable in the order in which the caller writes them.
++ */
++UploadQueue.Actions = function UploadQueueActions(handle: Handle<UploadQueue.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="upload-queue-actions"
++				mix={mergeMix(
++					[raw({ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/components/form-error-summary.browser.test.tsx b/packages/ui/src/components/form-error-summary.browser.test.tsx
+new file mode 100644
+index 00000000..b4edb451
+--- /dev/null
++++ b/packages/ui/src/components/form-error-summary.browser.test.tsx
+@@ -0,0 +1,65 @@
++/**
++ * Browser contracts for FormErrorSummary: native semantics, caller order and form or layout behavior.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { RenderResult } from "@remix-run/component/test";
++import type {} from "@vitest/browser-playwright";
++
++import { render } from "@remix-run/component/test";
++import { afterEach, beforeEach, expect, test } from "vitest";
++
++import { FormErrorSummary } from "./form-error-summary.js";
++
++import "../theme.css";
++
++let mounted: RenderResult | undefined;
++let host: HTMLDivElement;
++
++beforeEach(() => {
++	mounted = render(
++		<div style={{ inlineSize: "560px" }}>
++			<form method="post">
++				<FormErrorSummary aria-labelledby="errors-heading">
++					<FormErrorSummary.Title id="errors-heading" level={2}>
++						Check the form
++					</FormErrorSummary.Title>
++					<FormErrorSummary.List>
++						<FormErrorSummary.Item>
++							<FormErrorSummary.Link href="#email">Enter your email address.</FormErrorSummary.Link>
++						</FormErrorSummary.Item>
++						<FormErrorSummary.Item>Review the highlighted fields.</FormErrorSummary.Item>
++					</FormErrorSummary.List>
++				</FormErrorSummary>
++				<label htmlFor="email">Email address</label>
++				<input id="email" name="email" type="email" aria-invalid="true" />
++			</form>
++		</div>,
++	);
++	host = mounted.container.querySelector("div")!;
++});
++
++afterEach(() => {
++	mounted?.cleanup();
++	mounted = undefined;
++});
++
++test("names the error region and links to the invalid native control", () => {
++	let summary = host.querySelector("section")!;
++	let email = host.querySelector("input")!;
++	expect(summary.tabIndex).toBe(-1);
++	expect(summary.getAttribute("aria-labelledby")).toBe("errors-heading");
++	expect(summary.querySelector("h2")?.id).toBe("errors-heading");
++	expect(summary.querySelector("a")?.getAttribute("href")).toBe("#" + email.id);
++	expect(summary.querySelectorAll("li")).toHaveLength(2);
++	summary.focus();
++	expect(document.activeElement).toBe(summary);
++});
++test("preserves the caller's issue order, including unlinked errors", () => {
++	expect([...host.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
++		"Enter your email address.",
++		"Review the highlighted fields.",
++	]);
++});
+diff --git a/packages/ui/src/components/form-error-summary.tsx b/packages/ui/src/components/form-error-summary.tsx
+new file mode 100644
+index 00000000..157a0046
+--- /dev/null
++++ b/packages/ui/src/components/form-error-summary.tsx
+@@ -0,0 +1,164 @@
++/**
++ * An overview of form validation issues, with a named region and links to the
++ * individual controls. Callers render it with their own field ids and messages.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { Heading } from "./heading.js";
++
++/** Props for {@link FormErrorSummary} and its parts. */
++export namespace FormErrorSummary {
++	/** A named region; its title's id supplies the accessible name. */
++	export interface Props extends TagProps<"section"> {
++		/** Id of the heading naming the summary. */
++		"aria-labelledby": string;
++	}
++	/** Native heading attributes and an optional semantic heading level. */
++	export interface TitleProps extends Heading.Props {}
++	/** Native `<ul>` attributes and the mix passthrough. */
++	export interface ListProps extends TagProps<"ul"> {}
++	/** Native `<li>` attributes and the mix passthrough. */
++	export interface ItemProps extends TagProps<"li"> {}
++	/** The link's fragment targets the invalid control's id. */
++	export type LinkProps = TagProps<"a"> & {
++		/** Fragment URL to the control, such as "#email". */
++		href: string;
++	};
++}
++
++/**
++ * Render the summary after a failed submission; its region accepts an explicit focus target.
++ * @example
++ * <FormErrorSummary aria-labelledby="issues">
++ *     <FormErrorSummary.Title id="issues">Check these fields</FormErrorSummary.Title>
++ *     <FormErrorSummary.List>
++ *         <FormErrorSummary.Item><FormErrorSummary.Link href="#email">Enter an email address</FormErrorSummary.Link></FormErrorSummary.Item>
++ *     </FormErrorSummary.List>
++ * </FormErrorSummary>
++ */
++export function FormErrorSummary(handle: Handle<FormErrorSummary.Props>) {
++	return () => {
++		let { mix, tabIndex, ...rest } = handle.props;
++		return (
++			<section
++				{...rest}
++				tabIndex={tabIndex ?? -1}
++				data-slot="form-error-summary"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "var(--ui-form-error-summary-gap, 0.75rem)",
++							padding: "var(--ui-form-error-summary-padding, 1rem)",
++							border: "1px solid var(--ui-danger-border)",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							color: "var(--ui-danger-fg-emphasis)",
++							backgroundColor: "var(--ui-danger-bg-tint)",
++							"&:focus-visible": {
++								outline: "2px solid var(--ui-danger-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * The title names the region; its heading level follows the surrounding outline.
++ */
++FormErrorSummary.Title = function FormErrorSummaryTitle(
++	handle: Handle<FormErrorSummary.TitleProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<Heading
++				{...rest}
++				data-slot="form-error-summary-title"
++				mix={[raw({ margin: "0", color: "inherit" }), mix]}
++			/>
++		);
++	};
++};
++
++/**
++ * A list keeps the number of issues available to assistive technology.
++ */
++FormErrorSummary.List = function FormErrorSummaryList(handle: Handle<FormErrorSummary.ListProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				{...rest}
++				data-slot="form-error-summary-list"
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "0.375rem",
++							margin: "0",
++							paddingInlineStart: "1.25rem",
++							listStyle: "disc",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One issue, optionally containing a link to its control.
++ */
++FormErrorSummary.Item = function FormErrorSummaryItem(handle: Handle<FormErrorSummary.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				{...rest}
++				data-slot="form-error-summary-item"
++				mix={mergeMix([raw({ overflowWrap: "anywhere" })], mix)}
++			/>
++		);
++	};
++};
++
++/**
++ * A native fragment link moves the reader to a field with a matching id.
++ */
++FormErrorSummary.Link = function FormErrorSummaryLink(handle: Handle<FormErrorSummary.LinkProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<a
++				{...rest}
++				data-slot="form-error-summary-link"
++				mix={mergeMix(
++					[
++						raw({
++							color: "inherit",
++							textDecoration: "underline",
++							textUnderlineOffset: "0.18em",
++							"&:focus-visible": {
++								outline: "2px solid var(--ui-danger-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/components/index.ts b/packages/ui/src/components/index.ts
+--- a/packages/ui/src/components/index.ts
++++ b/packages/ui/src/components/index.ts
+@@ -44,6 +44,7 @@ export * from "./disclosure.js";
+ export * from "./drawer.js";
+ export * from "./field-error.js";
+ export * from "./filter-links.js";
++export * from "./form-error-summary.js";
+ export * from "./form.js";
+ export * from "./group.js";
+ export * from "./header.js";
