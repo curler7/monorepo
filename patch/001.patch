@@ -1,0 +1,2169 @@
+diff --git a/packages/ui/src/commerce/address-picker.tsx b/packages/ui/src/commerce/address-picker.tsx
+new file mode 100644
+index 00000000..e1fea43b
+--- /dev/null
++++ b/packages/ui/src/commerce/address-picker.tsx
+@@ -0,0 +1,347 @@
++/**
++ * The saved addresses of an account as one choice: a fieldset of cards, each a radio with the
++ * recipient, the address lines and a tag such as "Default", and room beside the radio for
++ * links to edit or remove it. The pick posts with the surrounding form.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The name of the container the card grid answers to. */
++const CONTAINER = "ui-address-picker";
++
++/** The width from which the cards sit in two columns. */
++const TWO_COLUMNS_FROM = "36rem";
++
++/** What a choice reads when no picker surrounds it. */
++const DEFAULT_CONTEXT: AddressPicker.Context = { name: "address" };
++
++/** Prop types for {@link AddressPicker} and its parts. */
++export namespace AddressPicker {
++	/** Props accepted by {@link AddressPicker}; the host is a `<fieldset>`. */
++	export interface Props extends Omit<TagProps<"fieldset">, "name"> {
++		/** The field the pick posts as. */
++		name: string;
++	}
++
++	/** What the picker shares with its choices. */
++	export interface Context {
++		name: string;
++	}
++
++	/** Every native `<legend>` attribute. */
++	export interface LegendProps extends TagProps<"legend"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++
++	/** Props accepted by {@link AddressPicker.Choice}; the children are the address. */
++	export interface ChoiceProps extends TagProps<"label"> {
++		/** The value the form posts, such as the address's id. */
++		value: string;
++		/** Picks the address at first. */
++		checked?: boolean;
++		/** Keeps the address from being picked, such as one outside the delivery area. */
++		disabled?: boolean;
++	}
++}
++
++/**
++ * Renders the picker: a `.Legend`, then `.Options` holding one `.Option` card per address.
++ * It is a named container, so the cards go to two columns by the picker's own width.
++ *
++ * @example
++ * <AddressPicker name="shipping">
++ * 	<AddressPicker.Legend>Deliver to</AddressPicker.Legend>
++ * 	<AddressPicker.Options>
++ * 		<AddressPicker.Option>
++ * 			<AddressPicker.Choice value="adr_1" checked>
++ * 				<AddressPicker.Name>Ada Lovelace</AddressPicker.Name>
++ * 				<AddressPicker.Line>12 St James's Square</AddressPicker.Line>
++ * 				<AddressPicker.Line>London SW1Y 4JH</AddressPicker.Line>
++ * 				<AddressPicker.Tag>Default</AddressPicker.Tag>
++ * 			</AddressPicker.Choice>
++ * 			<AddressPicker.Actions><a href="/addresses/adr_1">Edit</a></AddressPicker.Actions>
++ * 		</AddressPicker.Option>
++ * 	</AddressPicker.Options>
++ * </AddressPicker>
++ */
++export function AddressPicker(handle: Handle<AddressPicker.Props, AddressPicker.Context>) {
++	return () => {
++		let { mix, name, ...rest } = handle.props;
++		handle.context.set({ name });
++		return (
++			<fieldset
++				data-slot="address-picker"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							container: `${CONTAINER} / inline-size`,
++							minInlineSize: "0",
++							margin: "0",
++							padding: "0",
++							border: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The question the picker answers, such as "Deliver to". */
++AddressPicker.Legend = function AddressPickerLegend(handle: Handle<AddressPicker.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				data-slot="address-picker-legend"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							padding: "0",
++							marginBlockEnd: "0.75rem",
++							fontSize: "1rem",
++							fontWeight: "650",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The grid of cards: one column, two once the picker is wide enough. */
++AddressPicker.Options = function AddressPickerOptions(handle: Handle<AddressPicker.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="address-picker-options"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "0.75rem",
++							gridTemplateColumns: "minmax(0, 1fr)",
++							[`@container ${CONTAINER} (width >= ${TWO_COLUMNS_FROM})`]: {
++								gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One address as a card holding its `.Choice` and any `.Actions`. The card takes a stronger
++ * border and a tint while its radio is picked, and a ring while the radio has keyboard focus.
++ */
++AddressPicker.Option = function AddressPickerOption(handle: Handle<AddressPicker.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="address-picker-option"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							alignContent: "space-between",
++							gap: "0.75rem",
++							padding: "1rem",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							backgroundColor: "var(--ui-bg)",
++							"&:has(input:checked)": {
++								borderColor: "var(--ui-brand-border-strong)",
++								boxShadow: "inset 0 0 0 1px var(--ui-brand-border-strong)",
++								backgroundColor: "var(--ui-brand-bg-tint)",
++							},
++							"&:has(input:focus-visible)": {
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++							"&:has(input:disabled)": { opacity: "0.55" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The radio and the address it stands for; a click anywhere on the address picks it.
++ *
++ * @example <AddressPicker.Choice value="adr_2"><AddressPicker.Name>Office</AddressPicker.Name></AddressPicker.Choice>
++ */
++AddressPicker.Choice = function AddressPickerChoice(handle: Handle<AddressPicker.ChoiceProps>) {
++	return () => {
++		let { checked, children, disabled, mix, value, ...rest } = handle.props;
++		let picker =
++			(handle.context.get(AddressPicker) as AddressPicker.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<label
++				data-slot="address-picker-choice"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gridTemplateColumns: "1.125rem minmax(0, 1fr)",
++							alignItems: "start",
++							gap: "0.75rem",
++							cursor: "pointer",
++							"&:has(input:disabled)": { cursor: "not-allowed" },
++							"& > input": {
++								inlineSize: "1.125rem",
++								blockSize: "1.125rem",
++								margin: "0",
++								marginBlockStart: "0.125rem",
++								accentColor: "var(--ui-color-brand-600)",
++								outline: "none",
++							},
++						}),
++					],
++					mix,
++				)}
++			>
++				<input
++					type="radio"
++					name={picker.name}
++					value={value}
++					checked={checked ? true : undefined}
++					disabled={disabled ? true : undefined}
++				/>
++				<span
++					data-slot="address-picker-address"
++					mix={[
++						raw({ display: "grid", justifyItems: "start", gap: "0.125rem", minInlineSize: "0" }),
++					]}
++				>
++					{children}
++				</span>
++			</label>
++		);
++	};
++};
++
++/** The recipient or the address's nickname, such as "Ada Lovelace" or "Office". */
++AddressPicker.Name = function AddressPickerName(handle: Handle<AddressPicker.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="address-picker-name"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.9375rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** One line of the address, such as the street or the city and postcode. */
++AddressPicker.Line = function AddressPickerLine(handle: Handle<AddressPicker.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="address-picker-line"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							lineHeight: "1.45",
++							overflowWrap: "anywhere",
++							color: "var(--ui-neutral-fg-muted)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** A small pill under the lines, such as "Default" or "Billing". */
++AddressPicker.Tag = function AddressPickerTag(handle: Handle<AddressPicker.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="address-picker-tag"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							marginBlockStart: "0.375rem",
++							paddingInline: "0.5rem",
++							paddingBlock: "0.0625rem",
++							borderRadius: "999px",
++							border: "1px solid var(--ui-neutral-border)",
++							fontSize: "0.75rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg)",
++							backgroundColor: "var(--ui-bg)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** Links or buttons for the address, such as "Edit" and "Remove", under its choice. */
++AddressPicker.Actions = function AddressPickerActions(handle: Handle<AddressPicker.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="address-picker-actions"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							gap: "0.75rem",
++							paddingInlineStart: "1.875rem",
++							fontSize: "0.875rem",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/bundle-offer.tsx b/packages/ui/src/commerce/bundle-offer.tsx
+new file mode 100644
+index 00000000..88a79fe7
+--- /dev/null
++++ b/packages/ui/src/commerce/bundle-offer.tsx
+@@ -0,0 +1,400 @@
++/**
++ * "Often bought together" as a form of parts: a row of products, each a checkbox with its
++ * picture, name and price, then the bundle's total beside the button that adds the ticked
++ * ones to the cart. The picks post as one field, so the offer works as a plain form.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The name of the container the product row answers to. */
++const CONTAINER = "ui-bundle-offer";
++
++/** The width from which the products sit in a row instead of a stack. */
++const ROW_FROM = "34rem";
++
++/** What an item reads when no offer surrounds it. */
++const DEFAULT_CONTEXT: BundleOffer.Context = { name: "item" };
++
++/** Prop types for {@link BundleOffer} and its parts. */
++export namespace BundleOffer {
++	/** Props accepted by {@link BundleOffer}; the host is a `<form>`. */
++	export interface Props extends Omit<TagProps<"form">, "name"> {
++		/** The field every ticked product posts as. */
++		name: string;
++	}
++
++	/** What the offer shares with its items. */
++	export interface Context {
++		name: string;
++	}
++
++	/** Every native heading attribute, plus its level. */
++	export interface TitleProps extends TagProps<"h2"> {
++		/** @default 2 */
++		level?: 2 | 3 | 4;
++	}
++
++	/** Every native `<ul>` attribute. */
++	export interface ItemsProps extends TagProps<"ul"> {}
++
++	/** Props accepted by {@link BundleOffer.Item}; the children are its picture, name and price. */
++	export interface ItemProps extends TagProps<"li"> {
++		/** The value the form posts, such as the product's id. */
++		value: string;
++		/** The product's price in the currency's minor units, written to `data-price`. */
++		price: number;
++		/** Ticks the product at first. */
++		checked?: boolean;
++		/** Keeps the product out of the bundle, such as one that sold out. */
++		disabled?: boolean;
++	}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native `<p>` attribute. */
++	export interface TotalProps extends TagProps<"p"> {}
++
++	/** Every native `<output>` attribute. */
++	export interface AmountProps extends TagProps<"output"> {}
++}
++
++/**
++ * Renders the offer: a `.Title`, the `.Items`, then a `.Summary` with the `.Total` and the
++ * submit button. Each checkbox carries `data-price` and the `.Amount` carries
++ * `data-bundle-total`, so a page's own island can re-add the total as boxes change.
++ *
++ * @example
++ * <BundleOffer name="product" method="post" action="/cart">
++ * 	<BundleOffer.Title>Often bought together</BundleOffer.Title>
++ * 	<BundleOffer.Items>
++ * 		<BundleOffer.Item value="lamp" price={4900} checked>
++ * 			<BundleOffer.Media><img src="/lamp.jpg" alt="" /></BundleOffer.Media>
++ * 			<BundleOffer.Name>Desk lamp</BundleOffer.Name>
++ * 			<BundleOffer.Price>$49.00</BundleOffer.Price>
++ * 		</BundleOffer.Item>
++ * 	</BundleOffer.Items>
++ * 	<BundleOffer.Summary>
++ * 		<BundleOffer.Total>Total <BundleOffer.Amount>$49.00</BundleOffer.Amount></BundleOffer.Total>
++ * 		<Button type="submit">Add to cart</Button>
++ * 	</BundleOffer.Summary>
++ * </BundleOffer>
++ */
++export function BundleOffer(handle: Handle<BundleOffer.Props, BundleOffer.Context>) {
++	return () => {
++		let { mix, name, ...rest } = handle.props;
++		handle.context.set({ name });
++		return (
++			<form
++				data-slot="bundle-offer"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							container: `${CONTAINER} / inline-size`,
++							display: "grid",
++							gap: "1rem",
++							minInlineSize: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The offer's heading at `level`, such as "Often bought together". */
++BundleOffer.Title = function BundleOfferTitle(handle: Handle<BundleOffer.TitleProps>) {
++	return () => {
++		let { level = 2, mix, ...rest } = handle.props;
++		let Heading = `h${level}` as "h2";
++		return (
++			<Heading
++				data-slot="bundle-offer-title"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "1.125rem",
++							fontWeight: "650",
++							lineHeight: "1.3",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The products: a stack on a narrow offer, a row of equal columns from 34rem, with a plus
++ * sign drawn between neighbours.
++ */
++BundleOffer.Items = function BundleOfferItems(handle: Handle<BundleOffer.ItemsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				data-slot="bundle-offer-items"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "var(--ui-bundle-offer-gap, 1.75rem)",
++							margin: "0",
++							padding: "0",
++							listStyle: "none",
++							"& > li + li::before": {
++								content: '"+"',
++								position: "absolute",
++								insetBlockStart: "calc(var(--ui-bundle-offer-gap, 1.75rem) / -2)",
++								insetInlineStart: "50%",
++								translate: "-50% -50%",
++								fontSize: "1.125rem",
++								lineHeight: "1",
++								color: "var(--ui-neutral-fg-muted)",
++							},
++							[`@container ${CONTAINER} (width >= ${ROW_FROM})`]: {
++								gridAutoFlow: "column",
++								gridAutoColumns: "minmax(0, 1fr)",
++								"& > li + li::before": {
++									insetBlockStart: "var(--ui-bundle-offer-plus-offset, 30%)",
++									insetInlineStart: "calc(var(--ui-bundle-offer-gap, 1.75rem) / -2)",
++								},
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One product: a checkbox over the corner of its `.Media`, then its `.Name` and `.Price`,
++ * beside a small picture in the stack and under a full one in the row. A click anywhere on
++ * the product ticks it, and an unticked product fades back.
++ *
++ * @example <BundleOffer.Item value="bulb" price={900}><BundleOffer.Name>Bulb</BundleOffer.Name></BundleOffer.Item>
++ */
++BundleOffer.Item = function BundleOfferItem(handle: Handle<BundleOffer.ItemProps>) {
++	return () => {
++		let { checked, children, disabled, mix, price, value, ...rest } = handle.props;
++		let offer =
++			(handle.context.get(BundleOffer) as BundleOffer.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<li
++				data-slot="bundle-offer-item"
++				{...rest}
++				mix={mergeMix([raw({ position: "relative", minInlineSize: "0" })], mix)}
++			>
++				<label
++					mix={[
++						raw({
++							position: "relative",
++							display: "grid",
++							gridTemplateColumns: "var(--ui-bundle-offer-thumb, 4.5rem) minmax(0, 1fr)",
++							gridTemplateRows: "1fr auto auto 1fr",
++							columnGap: "0.75rem",
++							cursor: "pointer",
++							'& > [data-slot="bundle-offer-media"]': { gridColumn: "1", gridRow: "1 / -1" },
++							'& > [data-slot="bundle-offer-name"]': { gridColumn: "2", gridRow: "2" },
++							'& > [data-slot="bundle-offer-price"]': { gridColumn: "2", gridRow: "3" },
++							[`@container ${CONTAINER} (width >= ${ROW_FROM})`]: {
++								gridTemplateColumns: "minmax(0, 1fr)",
++								gridTemplateRows: "none",
++								alignContent: "start",
++								rowGap: "0.25rem",
++								"& > [data-slot]": { gridColumn: "auto", gridRow: "auto" },
++								'& > [data-slot="bundle-offer-media"]': { marginBlockEnd: "0.25rem" },
++							},
++							"&:has(input:not(:checked)) > :not(input)": { opacity: "0.55" },
++							"&:has(input:disabled)": { cursor: "not-allowed" },
++							"& > input": {
++								position: "absolute",
++								zIndex: "1",
++								insetBlockStart: "0.5rem",
++								insetInlineStart: "0.5rem",
++								inlineSize: "1.125rem",
++								blockSize: "1.125rem",
++								margin: "0",
++								accentColor: "var(--ui-color-brand-600)",
++							},
++						}),
++					]}
++				>
++					<input
++						type="checkbox"
++						name={offer.name}
++						value={value}
++						data-price={String(price)}
++						checked={checked ? true : undefined}
++						disabled={disabled ? true : undefined}
++					/>
++					{children}
++				</label>
++			</li>
++		);
++	};
++};
++
++/** The product's picture in a square frame, as wide as `--ui-bundle-offer-thumb` in the stack. */
++BundleOffer.Media = function BundleOfferMedia(handle: Handle<BundleOffer.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="bundle-offer-media"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "block",
++							aspectRatio: "var(--ui-bundle-offer-media-ratio, 1 / 1)",
++							overflow: "clip",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++							"& > img, & > picture, & > svg": {
++								display: "block",
++								inlineSize: "100%",
++								blockSize: "100%",
++								objectFit: "cover",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The product's name. */
++BundleOffer.Name = function BundleOfferName(handle: Handle<BundleOffer.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="bundle-offer-name"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							lineHeight: "1.35",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The product's price as the reader sees it, such as a `Price`. */
++BundleOffer.Price = function BundleOfferPrice(handle: Handle<BundleOffer.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="bundle-offer-price"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The row under the products: the `.Total` at the start, the submit button at the end. */
++BundleOffer.Summary = function BundleOfferSummary(handle: Handle<BundleOffer.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="bundle-offer-summary"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "center",
++							justifyContent: "space-between",
++							gap: "0.75rem",
++							paddingBlockStart: "1rem",
++							borderBlockStart: "1px solid var(--ui-neutral-border)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The line naming the bundle's price, such as "Total" followed by an `.Amount`. */
++BundleOffer.Total = function BundleOfferTotal(handle: Handle<BundleOffer.TotalProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="bundle-offer-total"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "0.9375rem",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The price of the products ticked, as an `<output>` marked `data-bundle-total` so a page's
++ * own island can rewrite it as boxes change.
++ */
++BundleOffer.Amount = function BundleOfferAmount(handle: Handle<BundleOffer.AmountProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<output
++				data-slot="bundle-offer-amount"
++				{...rest}
++				data-bundle-total=""
++				mix={mergeMix([raw({ fontWeight: "700", color: "var(--ui-neutral-fg-emphasis)" })], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/compare-table.tsx b/packages/ui/src/commerce/compare-table.tsx
+new file mode 100644
+index 00000000..037bc8a4
+--- /dev/null
++++ b/packages/ui/src/commerce/compare-table.tsx
+@@ -0,0 +1,286 @@
++/**
++ * Products side by side: a table with one column per product and one row per feature, in
++ * groups such as "Display" or "Battery". The feature names stay pinned at the start while the
++ * products scroll sideways, so a narrow page still compares many of them.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { attrs } from "@remix-run/component";
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** What pins a cell to the start edge over the cells scrolling under it. */
++const PINNED = {
++	position: "sticky",
++	insetInlineStart: "0",
++	zIndex: "1",
++	backgroundColor: "var(--ui-compare-table-bg, var(--ui-bg))",
++};
++
++/** Prop types for {@link CompareTable} and its parts. */
++export namespace CompareTable {
++	/** Every native `<table>` attribute. */
++	export interface Props extends TagProps<"table"> {}
++
++	/** Every native `<div>` attribute; name the region with `aria-label`. */
++	export type ScrollProps = TagProps<"div"> & {
++		"aria-label": string;
++	};
++
++	/** Every native `<thead>` attribute. */
++	export interface HeadProps extends TagProps<"thead"> {}
++
++	/** Every native `<tbody>` attribute. */
++	export interface BodyProps extends TagProps<"tbody"> {}
++
++	/** Every native `<tr>` attribute. */
++	export interface RowProps extends TagProps<"tr"> {}
++
++	/** Every native `<th>` attribute. */
++	export interface HeaderCellProps extends TagProps<"th"> {}
++
++	/** Every native `<td>` attribute. */
++	export interface CellProps extends TagProps<"td"> {}
++
++	/** Every native `<th>` attribute, plus how many columns the table has. */
++	export interface GroupProps extends TagProps<"th"> {
++		/** The table's column count, the feature column included. */
++		columns: number;
++	}
++}
++
++/**
++ * Renders the table: a `.Head` naming each product, then a `.Body` of `.Row`s, each a
++ * `.Feature` and one `.Value` per product. Columns share the width the feature column leaves.
++ *
++ * @example
++ * <CompareTable.Scroll aria-label="Compare phones">
++ * 	<CompareTable>
++ * 		<CompareTable.Head>
++ * 			<CompareTable.Corner />
++ * 			<CompareTable.Product>Pixel</CompareTable.Product>
++ * 			<CompareTable.Product>Fairphone</CompareTable.Product>
++ * 		</CompareTable.Head>
++ * 		<CompareTable.Body>
++ * 			<CompareTable.Row>
++ * 				<CompareTable.Group columns={3}>Display</CompareTable.Group>
++ * 			</CompareTable.Row>
++ * 			<CompareTable.Row>
++ * 				<CompareTable.Feature>Size</CompareTable.Feature>
++ * 				<CompareTable.Value>6.3″</CompareTable.Value>
++ * 				<CompareTable.Value>6.5″</CompareTable.Value>
++ * 			</CompareTable.Row>
++ * 		</CompareTable.Body>
++ * 	</CompareTable>
++ * </CompareTable.Scroll>
++ */
++export function CompareTable(handle: Handle<CompareTable.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<table
++				data-slot="compare-table"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							inlineSize: "100%",
++							borderCollapse: "separate",
++							borderSpacing: "0",
++							tableLayout: "fixed",
++							fontSize: "0.875rem",
++							lineHeight: "1.4",
++							color: "var(--ui-neutral-fg)",
++							"& :where(th, td)": {
++								inlineSize: "var(--ui-compare-table-column, 11rem)",
++								paddingInline: "0.875rem",
++								paddingBlock: "0.75rem",
++								verticalAlign: "top",
++								textAlign: "start",
++								borderBlockEnd: "1px solid var(--ui-neutral-border)",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * The region the table scrolls sideways in. It takes keyboard focus so arrow keys scroll it,
++ * unless the caller passes its own `tabIndex`, and `aria-label` names it for assistive tech.
++ */
++CompareTable.Scroll = function CompareTableScroll(handle: Handle<CompareTable.ScrollProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				role="region"
++				data-slot="compare-table-scroll"
++				{...rest}
++				mix={mergeMix(
++					[
++						attrs({ tabIndex: 0 }),
++						raw({
++							overflowInline: "auto",
++							overscrollBehaviorInline: "contain",
++							"&:focus-visible": {
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The header row: a `.Corner` over the feature column, then one `.Product` per column. */
++CompareTable.Head = function CompareTableHead(handle: Handle<CompareTable.HeadProps>) {
++	return () => {
++		let { children, mix, ...rest } = handle.props;
++		return (
++			<thead data-slot="compare-table-head" {...rest} mix={mergeMix([], mix)}>
++				<tr>{children}</tr>
++			</thead>
++		);
++	};
++};
++
++/** The cell over the feature column; empty, or a caption such as "3 products". */
++CompareTable.Corner = function CompareTableCorner(handle: Handle<CompareTable.CellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<td
++				data-slot="compare-table-corner"
++				{...rest}
++				mix={mergeMix(
++					[raw({ ...PINNED, verticalAlign: "bottom", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** One product as a column header: its picture, name, price and a link, stacked. */
++CompareTable.Product = function CompareTableProduct(handle: Handle<CompareTable.HeaderCellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<th
++				scope="col"
++				data-slot="compare-table-product"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-emphasis)",
++							"& > * + *": { marginBlockStart: "0.375rem" },
++							"& > img, & > picture": {
++								display: "block",
++								inlineSize: "100%",
++								aspectRatio: "var(--ui-compare-table-media-ratio, 1 / 1)",
++								objectFit: "cover",
++								borderRadius: "var(--ui-radius-sm, 0.375rem)",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The rows under the header. */
++CompareTable.Body = function CompareTableBody(handle: Handle<CompareTable.BodyProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return <tbody data-slot="compare-table-body" {...rest} mix={mergeMix([], mix)} />;
++	};
++};
++
++/** One feature across every product, or the row holding a `.Group`. */
++CompareTable.Row = function CompareTableRow(handle: Handle<CompareTable.RowProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return <tr data-slot="compare-table-row" {...rest} mix={mergeMix([], mix)} />;
++	};
++};
++
++/**
++ * A heading over the rows that follow it, such as "Battery", spanning the table's `columns`.
++ *
++ * @example <CompareTable.Row><CompareTable.Group columns={4}>Battery</CompareTable.Group></CompareTable.Row>
++ */
++CompareTable.Group = function CompareTableGroup(handle: Handle<CompareTable.GroupProps>) {
++	return () => {
++		let { columns, children, mix, ...rest } = handle.props;
++		return (
++			<th
++				scope="colgroup"
++				colSpan={columns}
++				data-slot="compare-table-group"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							paddingBlock: "0.5rem",
++							fontSize: "0.75rem",
++							fontWeight: "700",
++							letterSpacing: "0.04em",
++							textTransform: "uppercase",
++							color: "var(--ui-neutral-fg-muted)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++						}),
++					],
++					mix,
++				)}
++			>
++				<span mix={[raw({ position: "sticky", insetInlineStart: "0.875rem" })]}>{children}</span>
++			</th>
++		);
++	};
++};
++
++/** The feature's name as the row's header, pinned at the start edge. */
++CompareTable.Feature = function CompareTableFeature(handle: Handle<CompareTable.HeaderCellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<th
++				scope="row"
++				data-slot="compare-table-feature"
++				{...rest}
++				mix={mergeMix(
++					[raw({ ...PINNED, fontWeight: "500", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What one product offers for the row's feature: text, a figure, or an icon with a label. */
++CompareTable.Value = function CompareTableValue(handle: Handle<CompareTable.CellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<td
++				data-slot="compare-table-value"
++				{...rest}
++				mix={mergeMix([raw({ fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" })], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/delivery-slots.tsx b/packages/ui/src/commerce/delivery-slots.tsx
+new file mode 100644
+index 00000000..727bfa99
+--- /dev/null
++++ b/packages/ui/src/commerce/delivery-slots.tsx
+@@ -0,0 +1,301 @@
++/**
++ * When an order should arrive, as one choice: a fieldset of days, each a group of time
++ * windows drawn as radio tiles with the window and what it costs. A full window stays in
++ * place, struck through and unpickable, so the grid keeps its shape from day to day.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { visuallyHidden } from "@sdxc/u/a11y";
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** What a slot reads when no picker surrounds it. */
++const DEFAULT_CONTEXT: DeliverySlots.Context = { name: "slot", required: false };
++
++/** Prop types for {@link DeliverySlots} and its parts. */
++export namespace DeliverySlots {
++	/** Props accepted by {@link DeliverySlots}; the host is a `<fieldset>`. */
++	export interface Props extends Omit<TagProps<"fieldset">, "name"> {
++		/** The field the pick posts as. */
++		name: string;
++		/** Has the browser ask for a pick before the form posts. */
++		required?: boolean;
++	}
++
++	/** What the picker shares with its slots. */
++	export interface Context {
++		name: string;
++		required: boolean;
++	}
++
++	/** Every native `<legend>` attribute. */
++	export interface LegendProps extends TagProps<"legend"> {}
++
++	/** Every native `<fieldset>` attribute. */
++	export interface DayProps extends TagProps<"fieldset"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++
++	/** Props accepted by {@link DeliverySlots.Slot}; the children are its time and cost. */
++	export interface SlotProps extends TagProps<"label"> {
++		/** The value the form posts, such as "2026-03-04T10:00/12:00". */
++		value: string;
++		/** Picks the window at first. */
++		checked?: boolean;
++		/** Marks the window as full: it stays drawn and cannot be picked. */
++		disabled?: boolean;
++	}
++}
++
++/**
++ * Renders the picker: a `.Legend`, then one `.Day` per date, each with its `.Date` and a
++ * `.Windows` grid of `.Slot` tiles.
++ *
++ * @example
++ * <DeliverySlots name="delivery" required>
++ * 	<DeliverySlots.Legend>Choose a delivery window</DeliverySlots.Legend>
++ * 	<DeliverySlots.Day>
++ * 		<DeliverySlots.Date>Wednesday 4 March</DeliverySlots.Date>
++ * 		<DeliverySlots.Windows>
++ * 			<DeliverySlots.Slot value="2026-03-04T08" checked>
++ * 				<DeliverySlots.Time>08:00–10:00</DeliverySlots.Time>
++ * 				<DeliverySlots.Cost>Free</DeliverySlots.Cost>
++ * 			</DeliverySlots.Slot>
++ * 		</DeliverySlots.Windows>
++ * 	</DeliverySlots.Day>
++ * </DeliverySlots>
++ */
++export function DeliverySlots(handle: Handle<DeliverySlots.Props, DeliverySlots.Context>) {
++	return () => {
++		let { mix, name, required = false, ...rest } = handle.props;
++		handle.context.set({ name, required });
++		return (
++			<fieldset
++				data-slot="delivery-slots"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "1.25rem",
++							minInlineSize: "0",
++							margin: "0",
++							padding: "0",
++							border: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The question the picker answers, such as "Choose a delivery window". */
++DeliverySlots.Legend = function DeliverySlotsLegend(handle: Handle<DeliverySlots.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				data-slot="delivery-slots-legend"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							padding: "0",
++							marginBlockEnd: "0.75rem",
++							fontSize: "1rem",
++							fontWeight: "650",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** One date as a nested group, so assistive tech reads the date before each of its windows. */
++DeliverySlots.Day = function DeliverySlotsDay(handle: Handle<DeliverySlots.DayProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<fieldset
++				data-slot="delivery-slots-day"
++				{...rest}
++				mix={mergeMix([raw({ minInlineSize: "0", margin: "0", padding: "0", border: "0" })], mix)}
++			/>
++		);
++	};
++};
++
++/** The day's name as the group's legend, such as "Wednesday 4 March". */
++DeliverySlots.Date = function DeliverySlotsDate(handle: Handle<DeliverySlots.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				data-slot="delivery-slots-date"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							padding: "0",
++							marginBlockEnd: "0.5rem",
++							fontSize: "0.8125rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-muted)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The day's windows as a grid that fits as many tiles per row as the width allows. */
++DeliverySlots.Windows = function DeliverySlotsWindows(handle: Handle<DeliverySlots.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="delivery-slots-windows"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gap: "0.5rem",
++							gridTemplateColumns:
++								"repeat(auto-fill, minmax(var(--ui-delivery-slots-tile, 8.5rem), 1fr))",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One window as a tile around a radio. The picked tile takes a doubled brand border and a
++ * tint, a focused one a ring, and a full one fades with its time struck through.
++ *
++ * @example <DeliverySlots.Slot value="2026-03-04T18" disabled><DeliverySlots.Time>18:00–20:00</DeliverySlots.Time></DeliverySlots.Slot>
++ */
++DeliverySlots.Slot = function DeliverySlotsSlot(handle: Handle<DeliverySlots.SlotProps>) {
++	return () => {
++		let { checked, children, disabled, mix, value, ...rest } = handle.props;
++		let picker =
++			(handle.context.get(DeliverySlots) as DeliverySlots.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<label
++				data-slot="delivery-slots-slot"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							alignContent: "center",
++							justifyItems: "start",
++							gap: "0.125rem",
++							minBlockSize: "var(--ui-target-size, 2.75rem)",
++							paddingInline: "0.75rem",
++							paddingBlock: "0.5rem",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							backgroundColor: "var(--ui-bg)",
++							cursor: "pointer",
++							"&:hover:not(:has(input:disabled))": {
++								borderColor: "var(--ui-neutral-border-strong)",
++							},
++							"&:has(input:checked)": {
++								borderColor: "var(--ui-brand-border-strong)",
++								boxShadow: "inset 0 0 0 1px var(--ui-brand-border-strong)",
++								backgroundColor: "var(--ui-brand-bg-tint)",
++							},
++							"&:has(input:focus-visible)": {
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++							"&:has(input:disabled)": {
++								cursor: "not-allowed",
++								opacity: "0.55",
++								backgroundColor: "var(--ui-neutral-bg-tint)",
++								'& [data-slot="delivery-slots-time"]': { textDecoration: "line-through" },
++							},
++						}),
++					],
++					mix,
++				)}
++			>
++				<input
++					type="radio"
++					name={picker.name}
++					value={value}
++					checked={checked ? true : undefined}
++					disabled={disabled ? true : undefined}
++					required={picker.required ? true : undefined}
++					mix={[visuallyHidden()]}
++				/>
++				{children}
++			</label>
++		);
++	};
++};
++
++/** The window's hours, such as "08:00–10:00". */
++DeliverySlots.Time = function DeliverySlotsTime(handle: Handle<DeliverySlots.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="delivery-slots-time"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What the window costs or why it cannot be picked, such as "Free", "+€4.90" or "Full". */
++DeliverySlots.Cost = function DeliverySlotsCost(handle: Handle<DeliverySlots.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="delivery-slots-cost"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.8125rem",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg-muted)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/index.ts b/packages/ui/src/commerce/index.ts
+index 229bf75e..98a49256 100644
+--- a/packages/ui/src/commerce/index.ts
++++ b/packages/ui/src/commerce/index.ts
+@@ -7,14 +7,19 @@
+  * @copyright Sergio Xalambrí 2026
+  */
+ 
++export * from "./address-picker.js";
++export * from "./bundle-offer.js";
+ export * from "./cart-drawer.js";
+ export * from "./cart-line.js";
+ export * from "./checkout-layout.js";
++export * from "./compare-table.js";
++export * from "./delivery-slots.js";
+ export * from "./facet-filters.js";
+ export * from "./fulfilment-note.js";
+ export * from "./item-options-dialog.js";
+ export * from "./menu-item-card.js";
+ export * from "./option-group.js";
++export * from "./order-card.js";
+ export * from "./order-summary.js";
+ export * from "./order-tracker.js";
+ export * from "./price.js";
+@@ -25,4 +30,6 @@ export * from "./quantity-stepper.js";
+ export * from "./question-list.js";
+ export * from "./shipping-estimate.js";
+ export * from "./sort-select.js";
++export * from "./stock-status.js";
+ export * from "./variant-picker.js";
++export * from "./volume-pricing.js";
+diff --git a/packages/ui/src/commerce/order-card.tsx b/packages/ui/src/commerce/order-card.tsx
+new file mode 100644
+index 00000000..d181e76e
+--- /dev/null
++++ b/packages/ui/src/commerce/order-card.tsx
+@@ -0,0 +1,402 @@
++/**
++ * One past order in an account's history, as pieces a caller arranges: its number and date,
++ * a status pill, small pictures of what was bought, the total and links such as "View order"
++ * or "Buy again". Cards sit in a list, one per order.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The name of the container the card's rows answer to. */
++const CONTAINER = "ui-order-card";
++
++/** The width below which the footer's total and actions stack. */
++const STACK_BELOW = "26rem";
++
++/** The side of a purchased item's thumbnail. */
++const THUMB = "var(--ui-order-card-thumb, 3.5rem)";
++
++/** Prop types for {@link OrderCard} and its parts. */
++export namespace OrderCard {
++	/** The colour role a status pill is drawn in. */
++	export type Tone = "neutral" | "brand" | "success" | "warning" | "danger";
++
++	/** Every native `<article>` attribute. */
++	export interface Props extends TagProps<"article"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native heading attribute, plus its level. */
++	export interface NumberProps extends TagProps<"h3"> {
++		/** @default 3 */
++		level?: 2 | 3 | 4;
++	}
++
++	/** Every native `<time>` attribute; `dateTime` is the machine-readable date. */
++	export type DateProps = TagProps<"time"> & {
++		dateTime: string;
++	};
++
++	/** Every native `<span>` attribute, plus the pill's colour role. */
++	export interface StatusProps extends TagProps<"span"> {
++		/** @default "neutral" */
++		tone?: Tone;
++	}
++
++	/** Every native `<ul>` attribute; name the list with `aria-label`. */
++	export interface ItemsProps extends TagProps<"ul"> {}
++
++	/** Every native `<li>` attribute. */
++	export interface ItemProps extends TagProps<"li"> {}
++
++	/** Every native `<p>` attribute. */
++	export interface TotalProps extends TagProps<"p"> {}
++}
++
++/**
++ * Renders the card: a bordered article stacking its parts in the order written. It is a named
++ * container, so its `.Footer` stacks by the card's own width.
++ *
++ * @example
++ * <OrderCard>
++ * 	<OrderCard.Header>
++ * 		<OrderCard.Number>Order #10482</OrderCard.Number>
++ * 		<OrderCard.Status tone="success">Delivered</OrderCard.Status>
++ * 		<OrderCard.Date dateTime="2026-03-04">4 March 2026</OrderCard.Date>
++ * 	</OrderCard.Header>
++ * 	<OrderCard.Items aria-label="Items">
++ * 		<OrderCard.Item><img src="/lamp.jpg" alt="Desk lamp" /></OrderCard.Item>
++ * 		<OrderCard.More>+2</OrderCard.More>
++ * 	</OrderCard.Items>
++ * 	<OrderCard.Footer>
++ * 		<OrderCard.Total>Total <strong>$128.00</strong></OrderCard.Total>
++ * 		<OrderCard.Actions><a href="/orders/10482">View order</a></OrderCard.Actions>
++ * 	</OrderCard.Footer>
++ * </OrderCard>
++ */
++export function OrderCard(handle: Handle<OrderCard.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<article
++				data-slot="order-card"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							container: `${CONTAINER} / inline-size`,
++							display: "grid",
++							gap: "1rem",
++							minInlineSize: "0",
++							padding: "var(--ui-order-card-padding, 1.25rem)",
++							borderRadius: "var(--ui-radius-lg, 0.75rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							backgroundColor: "var(--ui-bg)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * The card's top: the `.Number` at the start and a `.Status` at the end of the first row,
++ * with the `.Date` on its own row beneath.
++ */
++OrderCard.Header = function OrderCardHeader(handle: Handle<OrderCard.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="order-card-header"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "center",
++							justifyContent: "space-between",
++							columnGap: "0.75rem",
++							rowGap: "0.25rem",
++							'& > [data-slot="order-card-date"]': { flexBasis: "100%" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The order's number as a heading at `level`, such as "Order #10482". */
++OrderCard.Number = function OrderCardNumber(handle: Handle<OrderCard.NumberProps>) {
++	return () => {
++		let { level = 3, mix, ...rest } = handle.props;
++		let Heading = `h${level}` as "h3";
++		return (
++			<Heading
++				data-slot="order-card-number"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "1rem",
++							fontWeight: "650",
++							lineHeight: "1.3",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** When the order was placed, as a `<time>` the caller words for the reader's locale. */
++OrderCard.Date = function OrderCardDate(handle: Handle<OrderCard.DateProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<time
++				data-slot="order-card-date"
++				{...rest}
++				mix={mergeMix([raw({ fontSize: "0.8125rem", color: "var(--ui-neutral-fg-muted)" })], mix)}
++			/>
++		);
++	};
++};
++
++/**
++ * Where the order stands, as a pill in a colour role. The words carry the state; the tone
++ * only reinforces it.
++ *
++ * @example <OrderCard.Status tone="warning">Delayed</OrderCard.Status>
++ */
++OrderCard.Status = function OrderCardStatus(handle: Handle<OrderCard.StatusProps>) {
++	return () => {
++		let { mix, tone = "neutral", ...rest } = handle.props;
++		return (
++			<span
++				data-slot="order-card-status"
++				{...rest}
++				data-tone={tone}
++				mix={mergeMix(
++					[
++						raw({
++							flex: "none",
++							paddingInline: "0.625rem",
++							paddingBlock: "0.125rem",
++							borderRadius: "999px",
++							border: "1px solid var(--ui-neutral-border)",
++							fontSize: "0.75rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++							'&[data-tone="brand"]': {
++								borderColor: "var(--ui-brand-border)",
++								color: "var(--ui-brand-fg)",
++								backgroundColor: "var(--ui-brand-bg-tint)",
++							},
++							'&[data-tone="success"]': {
++								borderColor: "var(--ui-success-border)",
++								color: "var(--ui-success-fg)",
++								backgroundColor: "var(--ui-success-bg-tint)",
++							},
++							'&[data-tone="warning"]': {
++								borderColor: "var(--ui-warning-border)",
++								color: "var(--ui-warning-fg)",
++								backgroundColor: "var(--ui-warning-bg-tint)",
++							},
++							'&[data-tone="danger"]': {
++								borderColor: "var(--ui-danger-border)",
++								color: "var(--ui-danger-fg)",
++								backgroundColor: "var(--ui-danger-bg-tint)",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What was bought, as a wrapping row of square thumbnails, named by its `aria-label`. */
++OrderCard.Items = function OrderCardItems(handle: Handle<OrderCard.ItemsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				data-slot="order-card-items"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							gap: "0.5rem",
++							margin: "0",
++							padding: "0",
++							listStyle: "none",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** One purchased item's picture in a square frame; its `alt` names the item. */
++OrderCard.Item = function OrderCardItem(handle: Handle<OrderCard.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				data-slot="order-card-item"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							flex: "none",
++							inlineSize: THUMB,
++							blockSize: THUMB,
++							overflow: "clip",
++							borderRadius: "var(--ui-radius-sm, 0.375rem)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++							"& > img, & > picture, & > svg": {
++								display: "block",
++								inlineSize: "100%",
++								blockSize: "100%",
++								objectFit: "cover",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The count of items left out of the row, such as "+2", in a frame the size of a thumbnail. */
++OrderCard.More = function OrderCardMore(handle: Handle<OrderCard.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				data-slot="order-card-more"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							flex: "none",
++							display: "grid",
++							placeItems: "center",
++							inlineSize: THUMB,
++							blockSize: THUMB,
++							borderRadius: "var(--ui-radius-sm, 0.375rem)",
++							border: "1px dashed var(--ui-neutral-border-strong)",
++							fontSize: "0.8125rem",
++							fontWeight: "600",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg-muted)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The card's bottom row: the `.Total` at the start and the `.Actions` at the end, stacked on a narrow card. */
++OrderCard.Footer = function OrderCardFooter(handle: Handle<OrderCard.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="order-card-footer"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							alignItems: "center",
++							justifyContent: "space-between",
++							gap: "0.75rem",
++							paddingBlockStart: "1rem",
++							borderBlockStart: "1px solid var(--ui-neutral-border)",
++							[`@container ${CONTAINER} (width < ${STACK_BELOW})`]: {
++								flexDirection: "column",
++								alignItems: "stretch",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What the order came to, such as "Total" followed by the amount in `<strong>`. */
++OrderCard.Total = function OrderCardTotal(handle: Handle<OrderCard.TotalProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="order-card-total"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "0.9375rem",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg)",
++							"& > strong": { fontWeight: "700", color: "var(--ui-neutral-fg-emphasis)" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** Links or buttons for the order, such as "View order", "Track" and "Buy again". */
++OrderCard.Actions = function OrderCardActions(handle: Handle<OrderCard.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="order-card-actions"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "center",
++							gap: "0.75rem",
++							fontSize: "0.875rem",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/stock-status.tsx b/packages/ui/src/commerce/stock-status.tsx
+new file mode 100644
+index 00000000..e3138097
+--- /dev/null
++++ b/packages/ui/src/commerce/stock-status.tsx
+@@ -0,0 +1,131 @@
++/**
++ * Whether a product can be bought right now, as parts: a dot, the words for the level and a
++ * quieter detail such as how many are left or when it ships. The level colours the dot and
++ * the label, and an unavailable product draws its dot hollow, so the level reads without colour.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The custom property the parts read the level's colour from. */
++const COLOR = "--ui-stock-status-color";
++
++/** Prop types for {@link StockStatus} and its parts. */
++export namespace StockStatus {
++	/** How available the product is. */
++	export type Level = "in" | "low" | "out" | "preorder";
++
++	/** Every native `<p>` attribute, plus the level. */
++	export interface Props extends TagProps<"p"> {
++		level: Level;
++	}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++}
++
++/**
++ * Renders the line: its parts in the order written, wrapping when the space runs out. The
++ * level is written to `data-level`, which sets `--ui-stock-status-color` for the parts.
++ *
++ * @example
++ * <StockStatus level="low">
++ * 	<StockStatus.Dot />
++ * 	<StockStatus.Label>Low stock</StockStatus.Label>
++ * 	<StockStatus.Detail>3 left</StockStatus.Detail>
++ * </StockStatus>
++ */
++export function StockStatus(handle: Handle<StockStatus.Props>) {
++	return () => {
++		let { level, mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="stock-status"
++				{...rest}
++				data-level={level}
++				mix={mergeMix(
++					[
++						raw({
++							display: "inline-flex",
++							flexWrap: "wrap",
++							alignItems: "center",
++							columnGap: "0.5rem",
++							rowGap: "0.125rem",
++							margin: "0",
++							fontSize: "0.875rem",
++							lineHeight: "1.4",
++							[COLOR]: "var(--ui-neutral-fg-muted)",
++							'&[data-level="in"]': { [COLOR]: "var(--ui-success-fg)" },
++							'&[data-level="low"]': { [COLOR]: "var(--ui-warning-fg)" },
++							'&[data-level="preorder"]': { [COLOR]: "var(--ui-brand-fg)" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The dot before the words: filled while the product can be ordered, a hollow ring when not. */
++StockStatus.Dot = function StockStatusDot(handle: Handle<StockStatus.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				aria-hidden="true"
++				data-slot="stock-status-dot"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							flex: "none",
++							inlineSize: "0.5rem",
++							blockSize: "0.5rem",
++							borderRadius: "999px",
++							border: `1.5px solid var(${COLOR})`,
++							backgroundColor: `var(${COLOR})`,
++							'[data-level="out"] > &': { backgroundColor: "transparent" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The level in words, such as "In stock" or "Sold out". */
++StockStatus.Label = function StockStatusLabel(handle: Handle<StockStatus.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="stock-status-label"
++				{...rest}
++				mix={mergeMix([raw({ fontWeight: "600", color: `var(${COLOR})` })], mix)}
++			/>
++		);
++	};
++};
++
++/** A quieter note after the label, such as "3 left" or "Ships 4 March". */
++StockStatus.Detail = function StockStatusDetail(handle: Handle<StockStatus.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="stock-status-detail"
++				{...rest}
++				mix={mergeMix(
++					[raw({ fontVariantNumeric: "tabular-nums", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/volume-pricing.tsx b/packages/ui/src/commerce/volume-pricing.tsx
+new file mode 100644
+index 00000000..071cd2d9
+--- /dev/null
++++ b/packages/ui/src/commerce/volume-pricing.tsx
+@@ -0,0 +1,229 @@
++/**
++ * What each unit costs as the quantity grows: a small table of tiers, each a quantity range,
++ * the unit price and what it saves. The tier the buyer's quantity falls in is marked with a
++ * bar at its start and stronger type.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** Prop types for {@link VolumePricing} and its parts. */
++export namespace VolumePricing {
++	/** Every native `<table>` attribute. */
++	export interface Props extends TagProps<"table"> {}
++
++	/** Every native `<caption>` attribute. */
++	export interface CaptionProps extends TagProps<"caption"> {}
++
++	/** Every native `<thead>` attribute. */
++	export interface HeadProps extends TagProps<"thead"> {}
++
++	/** Every native `<tbody>` attribute. */
++	export interface TiersProps extends TagProps<"tbody"> {}
++
++	/** Every native `<tr>` attribute, plus whether the buyer's quantity falls in the tier. */
++	export interface TierProps extends TagProps<"tr"> {
++		/** Marks the tier the quantity in the cart or the stepper falls in. */
++		current?: boolean;
++	}
++
++	/** Every native `<th>` attribute. */
++	export interface HeaderCellProps extends TagProps<"th"> {}
++
++	/** Every native `<td>` attribute. */
++	export interface CellProps extends TagProps<"td"> {}
++}
++
++/**
++ * Renders the table: a `.Caption`, a `.Head` of `.Column`s, then `.Tiers` holding one `.Tier`
++ * per quantity range with its `.Quantity`, `.Price` and `.Saving`.
++ *
++ * @example
++ * <VolumePricing>
++ * 	<VolumePricing.Caption>Buy more, pay less</VolumePricing.Caption>
++ * 	<VolumePricing.Head>
++ * 		<VolumePricing.Column>Quantity</VolumePricing.Column>
++ * 		<VolumePricing.Column>Price each</VolumePricing.Column>
++ * 		<VolumePricing.Column>You save</VolumePricing.Column>
++ * 	</VolumePricing.Head>
++ * 	<VolumePricing.Tiers>
++ * 		<VolumePricing.Tier current>
++ * 			<VolumePricing.Quantity>10–49</VolumePricing.Quantity>
++ * 			<VolumePricing.Price>$4.20</VolumePricing.Price>
++ * 			<VolumePricing.Saving>16%</VolumePricing.Saving>
++ * 		</VolumePricing.Tier>
++ * 	</VolumePricing.Tiers>
++ * </VolumePricing>
++ */
++export function VolumePricing(handle: Handle<VolumePricing.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<table
++				data-slot="volume-pricing"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							inlineSize: "100%",
++							borderCollapse: "collapse",
++							fontSize: "0.875rem",
++							lineHeight: "1.4",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg)",
++							"& :where(th, td)": {
++								paddingInline: "0.75rem",
++								paddingBlock: "0.5rem",
++								textAlign: "start",
++								borderBlockEnd: "1px solid var(--ui-neutral-border)",
++							},
++							"& :where(th, td):not(:first-child)": { textAlign: "end" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The table's name above it, such as "Buy more, pay less". */
++VolumePricing.Caption = function VolumePricingCaption(handle: Handle<VolumePricing.CaptionProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<caption
++				data-slot="volume-pricing-caption"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							captionSide: "top",
++							paddingBlockEnd: "0.5rem",
++							textAlign: "start",
++							fontSize: "0.9375rem",
++							fontWeight: "650",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The header row, holding one `.Column` per column. */
++VolumePricing.Head = function VolumePricingHead(handle: Handle<VolumePricing.HeadProps>) {
++	return () => {
++		let { children, mix, ...rest } = handle.props;
++		return (
++			<thead data-slot="volume-pricing-head" {...rest} mix={mergeMix([], mix)}>
++				<tr>{children}</tr>
++			</thead>
++		);
++	};
++};
++
++/** A column's name, such as "Quantity" or "Price each". */
++VolumePricing.Column = function VolumePricingColumn(handle: Handle<VolumePricing.HeaderCellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<th
++				scope="col"
++				data-slot="volume-pricing-column"
++				{...rest}
++				mix={mergeMix(
++					[raw({ fontSize: "0.75rem", fontWeight: "600", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The tiers, cheapest quantity first. */
++VolumePricing.Tiers = function VolumePricingTiers(handle: Handle<VolumePricing.TiersProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return <tbody data-slot="volume-pricing-tiers" {...rest} mix={mergeMix([], mix)} />;
++	};
++};
++
++/**
++ * One quantity range as a row. The `current` tier is written to `data-current` and
++ * `aria-current`, and drawn tinted with a brand bar at its start edge and bolder type.
++ *
++ * @example <VolumePricing.Tier current>…</VolumePricing.Tier>
++ */
++VolumePricing.Tier = function VolumePricingTier(handle: Handle<VolumePricing.TierProps>) {
++	return () => {
++		let { current = false, mix, ...rest } = handle.props;
++		return (
++			<tr
++				data-slot="volume-pricing-tier"
++				{...rest}
++				data-current={current ? "" : undefined}
++				aria-current={current ? "true" : undefined}
++				mix={mergeMix(
++					[
++						raw({
++							"& > :first-child": { borderInlineStart: "3px solid transparent" },
++							"&[data-current]": {
++								fontWeight: "600",
++								color: "var(--ui-neutral-fg-emphasis)",
++								backgroundColor: "var(--ui-brand-bg-tint)",
++								"& > :first-child": { borderInlineStartColor: "var(--ui-brand-border-strong)" },
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The tier's quantity range as the row's header, such as "10–49" or "50+". */
++VolumePricing.Quantity = function VolumePricingQuantity(
++	handle: Handle<VolumePricing.HeaderCellProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<th
++				scope="row"
++				data-slot="volume-pricing-quantity"
++				{...rest}
++				mix={mergeMix([raw({ fontWeight: "inherit" })], mix)}
++			/>
++		);
++	};
++};
++
++/** What one unit costs in the tier, such as a `Price`. */
++VolumePricing.Price = function VolumePricingPrice(handle: Handle<VolumePricing.CellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return <td data-slot="volume-pricing-price" {...rest} mix={mergeMix([], mix)} />;
++	};
++};
++
++/** What the tier saves against the first one, such as "16%"; leave the first tier's empty. */
++VolumePricing.Saving = function VolumePricingSaving(handle: Handle<VolumePricing.CellProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<td
++				data-slot="volume-pricing-saving"
++				{...rest}
++				mix={mergeMix([raw({ color: "var(--ui-success-fg)" })], mix)}
++			/>
++		);
++	};
++};
