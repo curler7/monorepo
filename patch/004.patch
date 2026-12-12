@@ -1,0 +1,328 @@
+diff --git a/packages/ui/src/commerce/product-configurator.tsx b/packages/ui/src/commerce/product-configurator.tsx
+new file mode 100644
+index 00000000..c4e4172d
+--- /dev/null
++++ b/packages/ui/src/commerce/product-configurator.tsx
+@@ -0,0 +1,151 @@
++/** ProductConfigurator: caller-owned composition with native HTML semantics. */
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++export namespace ProductConfigurator {
++	/** Native `<div>` attributes and mix overrides. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native `<header>` attributes and mix overrides. */
++	export interface HeaderProps extends TagProps<"header"> {}
++	/** Native `<h2>` attributes and mix overrides. */
++	export interface TitleProps extends TagProps<"h2"> {}
++	/** Native `<div>` attributes and mix overrides. */
++	export interface GroupsProps extends TagProps<"div"> {}
++	/** Native `<fieldset>` attributes and mix overrides. */
++	export interface GroupProps extends TagProps<"fieldset"> {}
++	/** Native `<legend>` attributes and mix overrides. */
++	export interface LegendProps extends TagProps<"legend"> {}
++	/** Native `<div>` attributes and mix overrides. */
++	export interface OptionsProps extends TagProps<"div"> {}
++	/** Native `<div>` attributes and mix overrides. */
++	export interface SummaryProps extends TagProps<"div"> {}
++	/** Native `<div>` attributes and mix overrides. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/** ProductConfigurator composition part. */
++export function ProductConfigurator(handle: Handle<ProductConfigurator.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="product-configurator"
++				mix={mergeMix([raw({ display: "grid", gap: "var(--ui-product-configurator-gap, 1rem)", minInlineSize: "0" })], mix)}
++			/>
++		);
++	};
++}
++
++/** Header composition part. */
++ProductConfigurator.Header = function ProductConfiguratorHeader(handle: Handle<ProductConfigurator.HeaderProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<header
++				{...rest}
++				data-slot="product-configurator-header"
++				mix={mergeMix([raw({ display: "grid", gap: "0.5rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Title composition part. */
++ProductConfigurator.Title = function ProductConfiguratorTitle(handle: Handle<ProductConfigurator.TitleProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<h2
++				{...rest}
++				data-slot="product-configurator-title"
++				mix={mergeMix([raw({ margin: "0", fontSize: "1.25rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Groups composition part. */
++ProductConfigurator.Groups = function ProductConfiguratorGroups(handle: Handle<ProductConfigurator.GroupsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="product-configurator-groups"
++				mix={mergeMix([raw({ display: "grid", gap: "inherit" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Group composition part. */
++ProductConfigurator.Group = function ProductConfiguratorGroup(handle: Handle<ProductConfigurator.GroupProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<fieldset
++				{...rest}
++				data-slot="product-configurator-group"
++				mix={mergeMix([raw({ minInlineSize: "0", margin: "0", padding: "0", border: "0" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Legend composition part. */
++ProductConfigurator.Legend = function ProductConfiguratorLegend(handle: Handle<ProductConfigurator.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				{...rest}
++				data-slot="product-configurator-legend"
++				mix={mergeMix([raw({ fontWeight: "600", padding: "0", marginBlockEnd: "0.5rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Options composition part. */
++ProductConfigurator.Options = function ProductConfiguratorOptions(handle: Handle<ProductConfigurator.OptionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="product-configurator-options"
++				mix={mergeMix([raw({ display: "grid", gap: "0.5rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Summary composition part. */
++ProductConfigurator.Summary = function ProductConfiguratorSummary(handle: Handle<ProductConfigurator.SummaryProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="product-configurator-summary"
++				mix={mergeMix([raw({ display: "grid", gap: "0.5rem", borderBlockStart: "1px solid var(--ui-neutral-border)", paddingBlockStart: "0.75rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Actions composition part. */
++ProductConfigurator.Actions = function ProductConfiguratorActions(handle: Handle<ProductConfigurator.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="product-configurator-actions"
++				mix={mergeMix([raw({ display: "flex", flexWrap: "wrap", gap: "0.5rem" })], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/active-filters.tsx b/packages/ui/src/commerce/active-filters.tsx
+new file mode 100644
+index 00000000..3121e81e
+--- /dev/null
++++ b/packages/ui/src/commerce/active-filters.tsx
+@@ -0,0 +1,120 @@
++/** ActiveFilters: caller-owned composition with native HTML semantics. */
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++export namespace ActiveFilters {
++	/** Native `<div>` attributes and mix overrides. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native `<ul>` attributes and mix overrides. */
++	export interface ListProps extends TagProps<"ul"> {}
++	/** Native `<li>` attributes and mix overrides. */
++	export interface ItemProps extends TagProps<"li"> {}
++	/** Native `<span>` attributes and mix overrides. */
++	export interface LabelProps extends TagProps<"span"> {}
++	/** Native `<a>` attributes and mix overrides. */
++	export interface LinkProps extends TagProps<"a"> {}
++	/** Native `<button>` attributes and mix overrides. */
++	export interface RemoveProps extends TagProps<"button"> {}
++	/** Native `<a>` attributes and mix overrides. */
++	export interface ClearProps extends TagProps<"a"> {}
++}
++
++/** ActiveFilters composition part. */
++export function ActiveFilters(handle: Handle<ActiveFilters.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="active-filters"
++				mix={mergeMix([raw({ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--ui-active-filters-gap, 0.5rem)" })], mix)}
++			/>
++		);
++	};
++}
++
++/** List composition part. */
++ActiveFilters.List = function ActiveFiltersList(handle: Handle<ActiveFilters.ListProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				{...rest}
++				data-slot="active-filters-list"
++				mix={mergeMix([raw({ display: "flex", flexWrap: "wrap", gap: "inherit", listStyle: "none", padding: "0", margin: "0" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Item composition part. */
++ActiveFilters.Item = function ActiveFiltersItem(handle: Handle<ActiveFilters.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				{...rest}
++				data-slot="active-filters-item"
++				mix={mergeMix([raw({ display: "inline-flex", alignItems: "center", gap: "0.375rem", border: "1px solid var(--ui-neutral-border)", borderRadius: "var(--ui-radius-md, 0.5rem)", padding: "0.25rem 0.5rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Label composition part. */
++ActiveFilters.Label = function ActiveFiltersLabel(handle: Handle<ActiveFilters.LabelProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="active-filters-label"
++				mix={mergeMix([raw({ overflowWrap: "anywhere" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Link composition part. */
++ActiveFilters.Link = function ActiveFiltersLink(handle: Handle<ActiveFilters.LinkProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<a
++				{...rest}
++				data-slot="active-filters-link"
++				mix={mergeMix([raw({ color: "inherit", textDecoration: "underline" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Remove composition part. */
++ActiveFilters.Remove = function ActiveFiltersRemove(handle: Handle<ActiveFilters.RemoveProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<button
++				type="submit"
++				{...rest}
++				data-slot="active-filters-remove"
++				mix={mergeMix([raw({ cursor: "pointer" })], mix)}
++			/>
++		);
++	};
++};
++
++/** Clear composition part. */
++ActiveFilters.Clear = function ActiveFiltersClear(handle: Handle<ActiveFilters.ClearProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<a
++				{...rest}
++				data-slot="active-filters-clear"
++				mix={mergeMix([raw({ color: "inherit", textDecoration: "underline" })], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/index.ts b/packages/ui/src/commerce/index.ts
+--- a/packages/ui/src/commerce/index.ts
++++ b/packages/ui/src/commerce/index.ts
+@@ -8,6 +8,7 @@
+  */
+ 
++export * from "./active-filters.js";
+ export * from "./address-picker.js";
+ export * from "./bundle-offer.js";
+ export * from "./cart-drawer.js";
+ export * from "./cart-line.js";
+@@ -25,6 +26,7 @@
+ export * from "./payment-methods.js";
+ export * from "./price.js";
+ export * from "./product-card.js";
++export * from "./product-configurator.js";
+ export * from "./product-gallery.js";
+ export * from "./product-grid.js";
+ export * from "./product-shelf.js";
+diff --git a/packages/ui/src/commerce/configuration-additions.test.tsx b/packages/ui/src/commerce/configuration-additions.test.tsx
+new file mode 100644
+index 00000000..d1433cad
+--- /dev/null
++++ b/packages/ui/src/commerce/configuration-additions.test.tsx
+@@ -0,0 +1,20 @@
++import { renderToString } from "@remix-run/component/server";
++import { expect, test } from "vitest";
++
++import { ActiveFilters } from "./active-filters.js";
++import { ProductConfigurator } from "./product-configurator.js";
++
++test("configuration preserves native form controls and caller content", async () => {
++ let html = String(await renderToString(<form method="post"><ProductConfigurator><ProductConfigurator.Group><ProductConfigurator.Legend>Material</ProductConfigurator.Legend><ProductConfigurator.Options><label><input type="radio" name="material" value="oak" />Oak</label></ProductConfigurator.Options></ProductConfigurator.Group><ProductConfigurator.Actions><button type="submit">Add</button></ProductConfigurator.Actions></ProductConfigurator></form>));
++ expect(html).toContain("<fieldset");
++ expect(html).toContain("<legend");
++ expect(html).toContain('name="material"');
++ expect(html).toContain('type="submit"');
++});
++
++test("filters preserve links and native submitters", async () => {
++ let html = String(await renderToString(<form method="get"><ActiveFilters><ActiveFilters.List><ActiveFilters.Item><ActiveFilters.Label>Oak</ActiveFilters.Label><ActiveFilters.Link href="?size=m">Remove oak</ActiveFilters.Link></ActiveFilters.Item><ActiveFilters.Item><ActiveFilters.Remove name="remove" value="size">Remove size</ActiveFilters.Remove></ActiveFilters.Item></ActiveFilters.List><ActiveFilters.Clear href="?">Clear all</ActiveFilters.Clear></ActiveFilters></form>));
++ expect(html).toContain('href="?size=m"');
++ expect(html).toContain('name="remove"');
++ expect(html).toContain('type="submit"');
++});

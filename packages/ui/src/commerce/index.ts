@@ -7,6 +7,7 @@
  * @copyright Sergio Xalambrí 2026
  */
 
+export * from "./active-filters.js";
 export * from "./address-picker.js";
 export * from "./bundle-offer.js";
 export * from "./cart-drawer.js";
@@ -25,6 +26,7 @@ export * from "./order-tracker.js";
 export * from "./payment-methods.js";
 export * from "./price.js";
 export * from "./product-card.js";
+export * from "./product-configurator.js";
 export * from "./product-gallery.js";
 export * from "./product-grid.js";
 export * from "./product-shelf.js";
