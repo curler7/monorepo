@@ -1,0 +1,1679 @@
+diff --git a/packages/ui/src/commerce/address-picker.tsx b/packages/ui/src/commerce/address-picker.tsx
+index e1fea43b..0ac6ca19 100644
+--- a/packages/ui/src/commerce/address-picker.tsx
++++ b/packages/ui/src/commerce/address-picker.tsx
+@@ -170,16 +170,16 @@
+ 							borderRadius: "var(--ui-radius-md, 0.5rem)",
+ 							border: "1px solid var(--ui-neutral-border)",
+ 							backgroundColor: "var(--ui-bg)",
+-							"&:has(input:checked)": {
++							"&:has(> label > input:checked)": {
+ 								borderColor: "var(--ui-brand-border-strong)",
+ 								boxShadow: "inset 0 0 0 1px var(--ui-brand-border-strong)",
+ 								backgroundColor: "var(--ui-brand-bg-tint)",
+ 							},
+-							"&:has(input:focus-visible)": {
++							"&:has(> label > input:focus-visible)": {
+ 								outline: "2px solid var(--ui-brand-ring)",
+ 								outlineOffset: "2px",
+ 							},
+-							"&:has(input:disabled)": { opacity: "0.55" },
++							"&:has(> label > input:disabled)": { opacity: "0.55" },
+ 						}),
+ 					],
+ 					mix,
+diff --git a/packages/ui/src/commerce/index.ts b/packages/ui/src/commerce/index.ts
+index 98a49256..38eae5c8 100644
+--- a/packages/ui/src/commerce/index.ts
++++ b/packages/ui/src/commerce/index.ts
+@@ -22,14 +22,19 @@
+ export * from "./order-card.js";
+ export * from "./order-summary.js";
+ export * from "./order-tracker.js";
++export * from "./payment-methods.js";
+ export * from "./price.js";
+ export * from "./product-card.js";
+ export * from "./product-gallery.js";
++export * from "./product-grid.js";
++export * from "./product-shelf.js";
+ export * from "./promo-code.js";
+ export * from "./quantity-stepper.js";
+ export * from "./question-list.js";
+ export * from "./shipping-estimate.js";
+ export * from "./sort-select.js";
++export * from "./spend-goal.js";
+ export * from "./stock-status.js";
+ export * from "./variant-picker.js";
+ export * from "./volume-pricing.js";
++export * from "./voucher.js";
+diff --git a/packages/ui/src/commerce/payment-methods.tsx b/packages/ui/src/commerce/payment-methods.tsx
+new file mode 100644
+index 00000000..dd10d29e
+--- /dev/null
++++ b/packages/ui/src/commerce/payment-methods.tsx
+@@ -0,0 +1,318 @@
++/**
++ * How a checkout is paid, as one choice: a fieldset of methods, each a radio row with its
++ * name, a hint and the marks it accepts, and a panel under the picked one for its fields or a
++ * note about what happens next. The panel opens from the radio's own state.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The selector matching a method's host. */
++const METHOD = '[data-slot="payment-methods-method"]';
++
++/** The selector for a method whose own radio is picked, whatever its panel holds. */
++const PICKED = "&:has(> label > input:checked)";
++
++/** What a choice reads when no group surrounds it. */
++const DEFAULT_CONTEXT: PaymentMethods.Context = { name: "payment", required: false };
++
++/** Prop types for {@link PaymentMethods} and its parts. */
++export namespace PaymentMethods {
++	/** Props accepted by {@link PaymentMethods}; the host is a `<fieldset>`. */
++	export interface Props extends Omit<TagProps<"fieldset">, "name"> {
++		/** The field the pick posts as. */
++		name: string;
++		/** Has the browser ask for a pick before the form posts. */
++		required?: boolean;
++	}
++
++	/** What the group shares with its choices. */
++	export interface Context {
++		name: string;
++		required: boolean;
++	}
++
++	/** Every native `<legend>` attribute. */
++	export interface LegendProps extends TagProps<"legend"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++
++	/** Props accepted by {@link PaymentMethods.Choice}; the children are its label, hint and marks. */
++	export interface ChoiceProps extends TagProps<"label"> {
++		/** The value the form posts, such as "card" or "invoice". */
++		value: string;
++		/** Picks the method at first. */
++		checked?: boolean;
++		/** Keeps the method from being picked, such as one the order's country rules out. */
++		disabled?: boolean;
++	}
++}
++
++/**
++ * Renders the group: a `.Legend`, then one `.Method` per way to pay, joined into one
++ * bordered list. Fields inside a closed `.Panel` still post with the form, so the server
++ * reads only those of the picked method.
++ *
++ * @example
++ * <PaymentMethods name="payment" required>
++ * 	<PaymentMethods.Legend>Payment</PaymentMethods.Legend>
++ * 	<PaymentMethods.Method>
++ * 		<PaymentMethods.Choice value="card" checked>
++ * 			<PaymentMethods.Label>Card</PaymentMethods.Label>
++ * 			<PaymentMethods.Marks><VisaIcon aria-label="Visa" /></PaymentMethods.Marks>
++ * 		</PaymentMethods.Choice>
++ * 		<PaymentMethods.Panel><TextField name="card-number">…</TextField></PaymentMethods.Panel>
++ * 	</PaymentMethods.Method>
++ * </PaymentMethods>
++ */
++export function PaymentMethods(handle: Handle<PaymentMethods.Props, PaymentMethods.Context>) {
++	return () => {
++		let { mix, name, required = false, ...rest } = handle.props;
++		handle.context.set({ name, required });
++		return (
++			<fieldset
++				data-slot="payment-methods"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							minInlineSize: "0",
++							margin: "0",
++							padding: "0",
++							border: "0",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The group's name, such as "Payment". */
++PaymentMethods.Legend = function PaymentMethodsLegend(handle: Handle<PaymentMethods.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				data-slot="payment-methods-legend"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							padding: "0",
++							marginBlockEnd: "0.75rem",
++							fontSize: "1rem",
++							fontWeight: "650",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One way to pay: its `.Choice` row and an optional `.Panel`. The picked method takes a
++ * brand border and a tinted row, and rises over its neighbours' borders.
++ */
++PaymentMethods.Method = function PaymentMethodsMethod(handle: Handle<PaymentMethods.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="payment-methods-method"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							position: "relative",
++							borderRadius: "var(--ui-radius-md, 0.5rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							backgroundColor: "var(--ui-bg)",
++							[`${METHOD} + &`]: {
++								marginBlockStart: "-1px",
++								borderStartStartRadius: "0",
++								borderStartEndRadius: "0",
++							},
++							[`&:has(+ ${METHOD})`]: { borderEndStartRadius: "0", borderEndEndRadius: "0" },
++							[PICKED]: {
++								zIndex: "1",
++								borderColor: "var(--ui-brand-border-strong)",
++								"& > label": { backgroundColor: "var(--ui-brand-bg-tint)" },
++							},
++							"&:has(> label > input:focus-visible)": {
++								zIndex: "1",
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++							"&:has(> label > input:disabled)": { opacity: "0.55" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * The method's radio row: the radio, then its `.Label` and `.Hint` stacked, with `.Marks` at
++ * the end. A click anywhere on the row picks the method.
++ *
++ * @example <PaymentMethods.Choice value="invoice"><PaymentMethods.Label>Invoice</PaymentMethods.Label></PaymentMethods.Choice>
++ */
++PaymentMethods.Choice = function PaymentMethodsChoice(handle: Handle<PaymentMethods.ChoiceProps>) {
++	return () => {
++		let { checked, children, disabled, mix, value, ...rest } = handle.props;
++		let group =
++			(handle.context.get(PaymentMethods) as PaymentMethods.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<label
++				data-slot="payment-methods-choice"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gridTemplateColumns: "1.125rem minmax(0, 1fr) auto",
++							alignItems: "center",
++							columnGap: "0.75rem",
++							minBlockSize: "var(--ui-target-size, 2.75rem)",
++							paddingInline: "1rem",
++							paddingBlock: "0.75rem",
++							borderRadius: "inherit",
++							cursor: "pointer",
++							"&:has(input:disabled)": { cursor: "not-allowed" },
++							"& > input": {
++								gridRow: "1 / span 2",
++								inlineSize: "1.125rem",
++								blockSize: "1.125rem",
++								margin: "0",
++								accentColor: "var(--ui-color-brand-600)",
++								outline: "none",
++							},
++							'& > [data-slot="payment-methods-label"], & > [data-slot="payment-methods-hint"]': {
++								gridColumn: "2",
++							},
++							'& > [data-slot="payment-methods-marks"]': { gridColumn: "3", gridRow: "1 / span 2" },
++						}),
++					],
++					mix,
++				)}
++			>
++				<input
++					type="radio"
++					name={group.name}
++					value={value}
++					checked={checked ? true : undefined}
++					disabled={disabled ? true : undefined}
++					required={group.required ? true : undefined}
++				/>
++				{children}
++			</label>
++		);
++	};
++};
++
++/** The method's name, such as "Card" or "Bank transfer". */
++PaymentMethods.Label = function PaymentMethodsLabel(handle: Handle<PaymentMethods.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="payment-methods-label"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.9375rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** A quieter line under the name, such as "Pay within 30 days" or a fee. */
++PaymentMethods.Hint = function PaymentMethodsHint(handle: Handle<PaymentMethods.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="payment-methods-hint"
++				{...rest}
++				mix={mergeMix([raw({ fontSize: "0.8125rem", color: "var(--ui-neutral-fg-muted)" })], mix)}
++			/>
++		);
++	};
++};
++
++/** The marks the method accepts, such as card scheme logos, in a row at the choice's end. */
++PaymentMethods.Marks = function PaymentMethodsMarks(handle: Handle<PaymentMethods.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="payment-methods-marks"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "inline-flex",
++							alignItems: "center",
++							gap: "0.375rem",
++							"& > svg, & > img": { blockSize: "1.5rem", inlineSize: "auto" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * What the picked method needs: its fields, or a note such as "You will be redirected". It
++ * is drawn only while its method's radio is picked. A field in a closed panel still takes
++ * part in the form, so leave `required` off these fields and check them on the server.
++ */
++PaymentMethods.Panel = function PaymentMethodsPanel(handle: Handle<PaymentMethods.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="payment-methods-panel"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "none",
++							[`${METHOD}:has(> label > input:checked) > &`]: { display: "grid" },
++							gap: "0.75rem",
++							padding: "1rem",
++							borderBlockStart: "1px solid var(--ui-neutral-border)",
++							fontSize: "0.875rem",
++							color: "var(--ui-neutral-fg)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/product-grid.tsx b/packages/ui/src/commerce/product-grid.tsx
+new file mode 100644
+index 00000000..625d4197
+--- /dev/null
++++ b/packages/ui/src/commerce/product-grid.tsx
+@@ -0,0 +1,122 @@
++/**
++ * A category page's products as a grid that fits as many columns as its own width allows,
++ * with no breakpoints to tune. A tile may span two columns for a promotion or a featured
++ * product, and the grid closes the gaps that leaves.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The name of the container a wide tile answers to. */
++const CONTAINER = "ui-product-grid";
++
++/** The width from which two default columns fit, so a tile may span both. */
++const TWO_COLUMNS_FROM = "23rem";
++
++/** Prop types for {@link ProductGrid} and its parts. */
++export namespace ProductGrid {
++	/** Every native `<ul>` attribute. */
++	export interface Props extends TagProps<"ul"> {}
++
++	/** Every native `<li>` attribute, plus how many columns the tile takes. */
++	export interface ItemProps extends TagProps<"li"> {
++		/** @default 1 */
++		span?: 1 | 2;
++	}
++
++	/** Every native `<li>` attribute. */
++	export interface BreakProps extends TagProps<"li"> {}
++}
++
++/**
++ * Renders the grid as a list inside a named container. Columns are at least
++ * `--ui-product-grid-min` wide (11rem) and share what is left, with `--ui-product-grid-gap`
++ * between them.
++ *
++ * @example
++ * <ProductGrid>
++ * 	<ProductGrid.Item><ProductCard>…</ProductCard></ProductGrid.Item>
++ * 	<ProductGrid.Item span={2}><Banner>…</Banner></ProductGrid.Item>
++ * </ProductGrid>
++ */
++export function ProductGrid(handle: Handle<ProductGrid.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="product-grid-container"
++				mix={[raw({ container: `${CONTAINER} / inline-size`, minInlineSize: "0" })]}
++			>
++				<ul
++					data-slot="product-grid"
++					{...rest}
++					mix={mergeMix(
++						[
++							raw({
++								display: "grid",
++								gridTemplateColumns:
++									"repeat(auto-fill, minmax(min(var(--ui-product-grid-min, 11rem), 100%), 1fr))",
++								gridAutoFlow: "dense",
++								columnGap: "var(--ui-product-grid-gap, 1rem)",
++								rowGap: "var(--ui-product-grid-row-gap, 2rem)",
++								margin: "0",
++								padding: "0",
++								listStyle: "none",
++							}),
++						],
++						mix,
++					)}
++				/>
++			</div>
++		);
++	};
++}
++
++/**
++ * One tile, holding a product card or any other block. `span={2}` makes it two columns wide
++ * once the grid is at least 23rem wide, the room two default columns need.
++ */
++ProductGrid.Item = function ProductGridItem(handle: Handle<ProductGrid.ItemProps>) {
++	return () => {
++		let { mix, span = 1, ...rest } = handle.props;
++		return (
++			<li
++				data-slot="product-grid-item"
++				{...rest}
++				data-span={String(span)}
++				mix={mergeMix(
++					[
++						raw({
++							minInlineSize: "0",
++							[`@container ${CONTAINER} (width >= ${TWO_COLUMNS_FROM})`]: {
++								'&[data-span="2"]': { gridColumn: "span 2" },
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * A full-width row between tiles, such as a heading for the products after it or a
++ * "Load more" link at the end.
++ */
++ProductGrid.Break = function ProductGridBreak(handle: Handle<ProductGrid.BreakProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				data-slot="product-grid-break"
++				{...rest}
++				mix={mergeMix([raw({ gridColumn: "1 / -1", minInlineSize: "0" })], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/product-shelf.tsx b/packages/ui/src/commerce/product-shelf.tsx
+new file mode 100644
+index 00000000..507d8096
+--- /dev/null
++++ b/packages/ui/src/commerce/product-shelf.tsx
+@@ -0,0 +1,224 @@
++/**
++ * A titled row of products that scrolls sideways, such as "Recently viewed" or "You may also
++ * like": native scroll snap moves it by touch, trackpad and keyboard, and the heading names
++ * the row for assistive tech.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { attrs } from "@remix-run/component";
++import { mergeMix, raw } from "@sdxc/u/general";
++import { motionReduce } from "@sdxc/u/responsive";
++
++/** What a part reads when no shelf surrounds it. */
++const DEFAULT_CONTEXT: ProductShelf.Context = { titleId: undefined };
++
++/** Prop types for {@link ProductShelf} and its parts. */
++export namespace ProductShelf {
++	/** Every native `<section>` attribute; `id` is required, since the title's id derives from it. */
++	export type Props = TagProps<"section"> & {
++		id: string;
++	};
++
++	/** What the shelf shares with its title and track. */
++	export interface Context {
++		titleId: string | undefined;
++	}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native heading attribute, plus its level. */
++	export interface TitleProps extends Omit<TagProps<"h2">, "id"> {
++		/** @default 2 */
++		level?: 2 | 3 | 4;
++	}
++
++	/** Every native `<ul>` attribute. */
++	export interface TrackProps extends TagProps<"ul"> {}
++
++	/** Every native `<li>` attribute. */
++	export interface ItemProps extends TagProps<"li"> {}
++}
++
++/**
++ * Renders the shelf: a `.Header` with its `.Title` and an `.Action`, then the `.Track` of
++ * `.Item`s. The section and the track are both named by the title.
++ *
++ * @example
++ * <ProductShelf id="recent">
++ * 	<ProductShelf.Header>
++ * 		<ProductShelf.Title>Recently viewed</ProductShelf.Title>
++ * 		<ProductShelf.Action><a href="/history">View all</a></ProductShelf.Action>
++ * 	</ProductShelf.Header>
++ * 	<ProductShelf.Track>
++ * 		<ProductShelf.Item><ProductCard>…</ProductCard></ProductShelf.Item>
++ * 	</ProductShelf.Track>
++ * </ProductShelf>
++ */
++export function ProductShelf(handle: Handle<ProductShelf.Props, ProductShelf.Context>) {
++	return () => {
++		let { id, mix, ...rest } = handle.props;
++		let titleId = `${id}-title`;
++		handle.context.set({ titleId });
++		return (
++			<section
++				aria-labelledby={titleId}
++				data-slot="product-shelf"
++				{...rest}
++				id={id}
++				mix={mergeMix([raw({ display: "grid", gap: "1rem", minInlineSize: "0" })], mix)}
++			/>
++		);
++	};
++}
++
++/** The row over the track: the `.Title` at the start and an `.Action` at the end. */
++ProductShelf.Header = function ProductShelfHeader(handle: Handle<ProductShelf.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="product-shelf-header"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "baseline",
++							justifyContent: "space-between",
++							columnGap: "1rem",
++							rowGap: "0.25rem",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The shelf's heading at `level`, which names the section and its track. */
++ProductShelf.Title = function ProductShelfTitle(handle: Handle<ProductShelf.TitleProps>) {
++	return () => {
++		let { level = 2, mix, ...rest } = handle.props;
++		let shelf =
++			(handle.context.get(ProductShelf) as ProductShelf.Context | undefined) ?? DEFAULT_CONTEXT;
++		let Heading = `h${level}` as "h2";
++		return (
++			<Heading
++				data-slot="product-shelf-title"
++				{...rest}
++				id={shelf.titleId}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "1.25rem",
++							fontWeight: "650",
++							lineHeight: "1.25",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** A link beside the title, such as "View all". */
++ProductShelf.Action = function ProductShelfAction(handle: Handle<ProductShelf.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="product-shelf-action"
++				{...rest}
++				mix={mergeMix([raw({ flex: "none", fontSize: "0.875rem" })], mix)}
++			/>
++		);
++	};
++};
++
++/**
++ * The row that scrolls sideways: a focusable region named by the title, holding the list of
++ * `.Item`s. Each item snaps to the start edge, and smooth scrolling stands down for a reader
++ * who asks for less motion.
++ */
++ProductShelf.Track = function ProductShelfTrack(handle: Handle<ProductShelf.TrackProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		let shelf =
++			(handle.context.get(ProductShelf) as ProductShelf.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<div
++				role="region"
++				aria-labelledby={shelf.titleId}
++				data-slot="product-shelf-scroller"
++				mix={[
++					attrs({ tabIndex: 0 }),
++					raw({
++						overflowInline: "auto",
++						overscrollBehaviorInline: "contain",
++						scrollSnapType: "inline mandatory",
++						scrollBehavior: "smooth",
++						scrollbarWidth: "thin",
++						paddingBlockEnd: "0.5rem",
++						"&:focus-visible": {
++							outline: "2px solid var(--ui-brand-ring)",
++							outlineOffset: "2px",
++						},
++					}),
++					motionReduce(raw({ scrollBehavior: "auto" })),
++				]}
++			>
++				<ul
++					data-slot="product-shelf-track"
++					{...rest}
++					mix={mergeMix(
++						[
++							raw({
++								display: "flex",
++								gap: "var(--ui-product-shelf-gap, 1rem)",
++								inlineSize: "max-content",
++								margin: "0",
++								padding: "0",
++								listStyle: "none",
++							}),
++						],
++						mix,
++					)}
++				/>
++			</div>
++		);
++	};
++};
++
++/** One product's place in the row, `--ui-product-shelf-item` wide (12rem). */
++ProductShelf.Item = function ProductShelfItem(handle: Handle<ProductShelf.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				data-slot="product-shelf-item"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							flex: "none",
++							inlineSize: "var(--ui-product-shelf-item, 12rem)",
++							minInlineSize: "0",
++							scrollSnapAlign: "start",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/spend-goal.tsx b/packages/ui/src/commerce/spend-goal.tsx
+new file mode 100644
+index 00000000..daeddfbc
+--- /dev/null
++++ b/packages/ui/src/commerce/spend-goal.tsx
+@@ -0,0 +1,148 @@
++/**
++ * How far a cart is from a reward such as free shipping or a gift: a message, a bar filled to
++ * the cart's value against the goal, and a line of small print. Once the goal is reached the
++ * message and the bar turn to the success colour and a tick leads the message.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { CheckIcon } from "@sdxc/icons";
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { ProgressBar } from "../components/progress-bar.js";
++
++/** What a part reads when no goal surrounds it. */
++const DEFAULT_CONTEXT: SpendGoal.Context = { reached: false };
++
++/** The fill of a bar whose goal is reached, in each engine's progress pseudo-element. */
++const REACHED_FILL = {
++	"&::-webkit-progress-value": { backgroundColor: "var(--ui-success-bg-solid)" },
++	"&::-moz-progress-bar": { backgroundColor: "var(--ui-success-bg-solid)" },
++};
++
++/** Prop types for {@link SpendGoal} and its parts. */
++export namespace SpendGoal {
++	/** Every native `<div>` attribute, plus whether the cart has reached the goal. */
++	export interface Props extends TagProps<"div"> {
++		reached?: boolean;
++	}
++
++	/** What the goal shares with its parts. */
++	export interface Context {
++		reached: boolean;
++	}
++
++	/** Every native `<p>` attribute. */
++	export interface TextProps extends TagProps<"p"> {}
++
++	/** Props accepted by {@link SpendGoal.Bar}; name it with `aria-label` or `aria-labelledby`. */
++	export interface BarProps extends Omit<ProgressBar.IndicatorProps, "value" | "max"> {
++		/** The cart's value, in the same unit as `goal`. */
++		value: number;
++		/** The value at which the reward applies. */
++		goal: number;
++	}
++}
++
++/**
++ * Renders the goal: its parts stacked in the order written. `reached` is written to
++ * `data-reached` and shared with the parts.
++ *
++ * @example
++ * <SpendGoal>
++ * 	<SpendGoal.Message>Add €12.00 more for free shipping</SpendGoal.Message>
++ * 	<SpendGoal.Bar value={3800} goal={5000} aria-label="Progress to free shipping" />
++ * 	<SpendGoal.Hint>Applies to standard delivery</SpendGoal.Hint>
++ * </SpendGoal>
++ */
++export function SpendGoal(handle: Handle<SpendGoal.Props, SpendGoal.Context>) {
++	return () => {
++		let { mix, reached = false, ...rest } = handle.props;
++		handle.context.set({ reached });
++		return (
++			<div
++				data-slot="spend-goal"
++				{...rest}
++				data-reached={reached ? "" : undefined}
++				mix={mergeMix([raw({ display: "grid", gap: "0.5rem", minInlineSize: "0" })], mix)}
++			/>
++		);
++	};
++}
++
++/** What is left to spend, or that the reward applies; a tick leads it once the goal is reached. */
++SpendGoal.Message = function SpendGoalMessage(handle: Handle<SpendGoal.TextProps>) {
++	return () => {
++		let { children, mix, ...rest } = handle.props;
++		let goal = (handle.context.get(SpendGoal) as SpendGoal.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<p
++				data-slot="spend-goal-message"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							alignItems: "center",
++							gap: "0.375rem",
++							margin: "0",
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							lineHeight: "1.4",
++							fontVariantNumeric: "tabular-nums",
++							color: "var(--ui-neutral-fg-emphasis)",
++							"[data-reached] > &": { color: "var(--ui-success-fg)" },
++							"& > svg": { flex: "none", inlineSize: "1rem", blockSize: "1rem" },
++						}),
++					],
++					mix,
++				)}
++			>
++				{goal.reached ? <CheckIcon aria-hidden="true" /> : null}
++				<span>{children}</span>
++			</p>
++		);
++	};
++};
++
++/**
++ * The bar, a native `<progress>` filled to `value` of `goal` and never past it.
++ *
++ * @example <SpendGoal.Bar value={5200} goal={5000} aria-label="Progress to free shipping" />
++ */
++SpendGoal.Bar = function SpendGoalBar(handle: Handle<SpendGoal.BarProps>) {
++	return () => {
++		let { goal, mix, value, ...rest } = handle.props;
++		let context =
++			(handle.context.get(SpendGoal) as SpendGoal.Context | undefined) ?? DEFAULT_CONTEXT;
++		return (
++			<ProgressBar.Indicator
++				data-slot="spend-goal-bar"
++				{...rest}
++				value={Math.min(Math.max(value, 0), goal)}
++				max={goal}
++				mix={[context.reached ? raw(REACHED_FILL) : undefined, mix]}
++			/>
++		);
++	};
++};
++
++/** Small print under the bar, such as which deliveries the reward covers. */
++SpendGoal.Hint = function SpendGoalHint(handle: Handle<SpendGoal.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="spend-goal-hint"
++				{...rest}
++				mix={mergeMix(
++					[raw({ margin: "0", fontSize: "0.8125rem", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/commerce/voucher.tsx b/packages/ui/src/commerce/voucher.tsx
+new file mode 100644
+index 00000000..ca7363b3
+--- /dev/null
++++ b/packages/ui/src/commerce/voucher.tsx
+@@ -0,0 +1,281 @@
++/**
++ * A discount a shopper holds, drawn as a coupon: what it is worth on a stub at the start, a
++ * perforation, then its name, its terms, when it runs out and the code to enter, with room
++ * for a control such as a copy button. A used or expired voucher fades and strikes its code.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** The name of the container the coupon's two halves answer to. */
++const CONTAINER = "ui-voucher";
++
++/** The width below which the stub sits over the body instead of beside it. */
++const STACK_BELOW = "22rem";
++
++/** Prop types for {@link Voucher} and its parts. */
++export namespace Voucher {
++	/** Whether the voucher can still be redeemed. */
++	export type State = "active" | "used" | "expired";
++
++	/** Every native `<div>` attribute, plus the voucher's state. */
++	export interface Props extends TagProps<"div"> {
++		/** @default "active" */
++		state?: State;
++	}
++
++	/** Every native `<div>` attribute. */
++	export interface DivProps extends TagProps<"div"> {}
++
++	/** Every native `<p>` attribute. */
++	export interface TextProps extends TagProps<"p"> {}
++
++	/** Every native `<time>` attribute; `dateTime` is the machine-readable date. */
++	export type ExpiryProps = TagProps<"time"> & {
++		dateTime: string;
++	};
++
++	/** Every native `<code>` attribute. */
++	export interface CodeProps extends TagProps<"code"> {}
++}
++
++/**
++ * Renders the coupon: the `.Value` stub, then the `.Body`. It is a named container wrapping
++ * the frame that lays the two out, so they stack by the coupon's own width. The state is
++ * written to `data-state`.
++ *
++ * @example
++ * <Voucher>
++ * 	<Voucher.Value>20% off</Voucher.Value>
++ * 	<Voucher.Body>
++ * 		<Voucher.Title>Spring sale</Voucher.Title>
++ * 		<Voucher.Terms>On orders over €50</Voucher.Terms>
++ * 		<Voucher.Expiry dateTime="2026-04-30">Valid until 30 April</Voucher.Expiry>
++ * 		<Voucher.Redeem>
++ * 			<Voucher.Code>SPRING20</Voucher.Code>
++ * 			<CopyButton value="SPRING20" aria-label="Copy code" />
++ * 		</Voucher.Redeem>
++ * 	</Voucher.Body>
++ * </Voucher>
++ */
++export function Voucher(handle: Handle<Voucher.Props>) {
++	return () => {
++		let { children, mix, state = "active", ...rest } = handle.props;
++		return (
++			<div
++				data-slot="voucher"
++				{...rest}
++				data-state={state}
++				mix={mergeMix(
++					[
++						raw({
++							container: `${CONTAINER} / inline-size`,
++							minInlineSize: "0",
++							'&:not([data-state="active"])': {
++								opacity: "0.6",
++								'& [data-slot="voucher-code"]': { textDecoration: "line-through" },
++							},
++						}),
++					],
++					mix,
++				)}
++			>
++				<div
++					data-slot="voucher-frame"
++					mix={[
++						raw({
++							display: "grid",
++							gridTemplateColumns: "var(--ui-voucher-stub, 7.5rem) minmax(0, 1fr)",
++							borderRadius: "var(--ui-radius-lg, 0.75rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							backgroundColor: "var(--ui-bg)",
++							overflow: "clip",
++							[`@container ${CONTAINER} (width < ${STACK_BELOW})`]: {
++								gridTemplateColumns: "minmax(0, 1fr)",
++							},
++						}),
++					]}
++				>
++					{children}
++				</div>
++			</div>
++		);
++	};
++}
++
++/** What the voucher is worth, such as "20% off" or "€10", large on a tinted stub. */
++Voucher.Value = function VoucherValue(handle: Handle<Voucher.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="voucher-value"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							placeItems: "center",
++							padding: "1rem",
++							textAlign: "center",
++							fontSize: "1.375rem",
++							fontWeight: "750",
++							lineHeight: "1.1",
++							fontVariantNumeric: "tabular-nums",
++							textWrap: "balance",
++							color: "var(--ui-brand-fg)",
++							backgroundColor: "var(--ui-brand-bg-tint)",
++							borderInlineEnd: "2px dashed var(--ui-neutral-border-strong)",
++							[`@container ${CONTAINER} (width < ${STACK_BELOW})`]: {
++								borderInlineEnd: "0",
++								borderBlockEnd: "2px dashed var(--ui-neutral-border-strong)",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The coupon's main half, stacking the title, terms, expiry and the `.Redeem` row. */
++Voucher.Body = function VoucherBody(handle: Handle<Voucher.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="voucher-body"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							alignContent: "center",
++							gap: "0.25rem",
++							minInlineSize: "0",
++							padding: "1rem",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The voucher's name, such as "Spring sale". */
++Voucher.Title = function VoucherTitle(handle: Handle<Voucher.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="voucher-title"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "0.9375rem",
++							fontWeight: "650",
++							lineHeight: "1.3",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What the voucher asks for, such as "On orders over €50". */
++Voucher.Terms = function VoucherTerms(handle: Handle<Voucher.TextProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="voucher-terms"
++				{...rest}
++				mix={mergeMix(
++					[raw({ margin: "0", fontSize: "0.8125rem", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** When the voucher runs out, or that it was used, as a `<time>` the caller words. */
++Voucher.Expiry = function VoucherExpiry(handle: Handle<Voucher.ExpiryProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<time
++				data-slot="voucher-expiry"
++				{...rest}
++				mix={mergeMix([raw({ fontSize: "0.8125rem", color: "var(--ui-neutral-fg-muted)" })], mix)}
++			/>
++		);
++	};
++};
++
++/** The row holding the `.Code` and a control beside it, such as a copy button or "Apply". */
++Voucher.Redeem = function VoucherRedeem(handle: Handle<Voucher.DivProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="voucher-redeem"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							alignItems: "center",
++							gap: "0.5rem",
++							marginBlockStart: "0.5rem",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The code to enter at checkout, in monospace capitals inside a dashed box. */
++Voucher.Code = function VoucherCode(handle: Handle<Voucher.CodeProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<code
++				data-slot="voucher-code"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							paddingInline: "0.625rem",
++							paddingBlock: "0.25rem",
++							borderRadius: "var(--ui-radius-sm, 0.375rem)",
++							border: "1px dashed var(--ui-neutral-border-strong)",
++							fontFamily: "var(--ui-font-mono, ui-monospace, monospace)",
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							letterSpacing: "0.06em",
++							overflowWrap: "anywhere",
++							color: "var(--ui-neutral-fg-emphasis)",
++							backgroundColor: "var(--ui-neutral-bg-tint)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/components/consent-banner.tsx b/packages/ui/src/components/consent-banner.tsx
+new file mode 100644
+index 00000000..81475e6f
+--- /dev/null
++++ b/packages/ui/src/components/consent-banner.tsx
+@@ -0,0 +1,368 @@
++/**
++ * A cookie and tracking consent prompt as a plain form: a title and a description, a
++ * disclosure of categories a visitor can switch on one by one, and the buttons that post the
++ * answer. It sits inline, or pinned to the bottom edge of the page, and reads as a named
++ * landmark so it can be found from anywhere.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++import { resolveHeadingLevel, TAG_BY_LEVEL } from "./heading-scope.js";
++
++/** The name of the container the banner's rows answer to. */
++const CONTAINER = "ui-consent-banner";
++
++/** The width below which the action buttons stack and fill the banner. */
++const STACK_BELOW = "30rem";
++
++/** Where the banner sits unless the caller says otherwise. */
++const DEFAULT_PLACEMENT: ConsentBanner.Placement = "inline";
++
++/** Prop types for {@link ConsentBanner} and its parts. */
++export namespace ConsentBanner {
++	/** In the page's flow, or pinned to the bottom edge of the viewport. */
++	export type Placement = "inline" | "bottom";
++
++	/** Every native `<form>` attribute, plus where it sits; name it with `aria-labelledby` or `aria-label`. */
++	export interface Props extends TagProps<"form"> {
++		/** @default "inline" */
++		placement?: Placement;
++	}
++
++	/** Every native heading attribute. */
++	export interface TitleProps extends TagProps<"h2"> {}
++
++	/** Every native `<p>` attribute. */
++	export interface DescriptionProps extends TagProps<"p"> {}
++
++	/** Every native `<details>` attribute. */
++	export interface PreferencesProps extends TagProps<"details"> {}
++
++	/** Every native `<summary>` attribute. */
++	export interface SummaryProps extends TagProps<"summary"> {}
++
++	/** Props accepted by {@link ConsentBanner.Category}; the children are its name and description. */
++	export interface CategoryProps extends Omit<TagProps<"label">, "name"> {
++		/** The field the category posts as when switched on, such as "analytics". */
++		name: string;
++		/** Switches the category on at first. */
++		checked?: boolean;
++		/** Draws the category on and unchangeable, for what the site cannot run without. */
++		locked?: boolean;
++	}
++
++	/** Every native `<span>` attribute. */
++	export interface TextProps extends TagProps<"span"> {}
++
++	/** Every native `<div>` attribute. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/**
++ * Renders the banner: a raised panel stacking its parts in the order written. The buttons in
++ * `.Actions` post the form, so the answer reaches the server with or without script, and a
++ * named `<form>` is a landmark assistive tech can jump to.
++ *
++ * @example
++ * <ConsentBanner method="post" action="/consent" placement="bottom" aria-labelledby="consent-title">
++ * 	<ConsentBanner.Title id="consent-title">{t("consent.title")}</ConsentBanner.Title>
++ * 	<ConsentBanner.Description>{t("consent.description")}</ConsentBanner.Description>
++ * 	<ConsentBanner.Preferences>
++ * 		<ConsentBanner.Summary>{t("consent.customize")}</ConsentBanner.Summary>
++ * 		<ConsentBanner.Category name="necessary" locked>
++ * 			<ConsentBanner.CategoryName>{t("consent.necessary")}</ConsentBanner.CategoryName>
++ * 		</ConsentBanner.Category>
++ * 		<ConsentBanner.Category name="analytics">
++ * 			<ConsentBanner.CategoryName>{t("consent.analytics")}</ConsentBanner.CategoryName>
++ * 			<ConsentBanner.CategoryDescription>{t("consent.analyticsHelp")}</ConsentBanner.CategoryDescription>
++ * 		</ConsentBanner.Category>
++ * 	</ConsentBanner.Preferences>
++ * 	<ConsentBanner.Actions>
++ * 		<Button type="submit" name="answer" value="reject">{t("consent.reject")}</Button>
++ * 		<Button type="submit" name="answer" value="accept">{t("consent.accept")}</Button>
++ * 	</ConsentBanner.Actions>
++ * </ConsentBanner>
++ */
++export function ConsentBanner(handle: Handle<ConsentBanner.Props>) {
++	return () => {
++		let { mix, placement, ...rest } = handle.props;
++		return (
++			<form
++				data-slot="consent-banner"
++				{...rest}
++				data-placement={placement ?? DEFAULT_PLACEMENT}
++				mix={mergeMix(
++					[
++						raw({
++							container: `${CONTAINER} / inline-size`,
++							display: "grid",
++							gap: "0.75rem",
++							minInlineSize: "0",
++							maxInlineSize: "var(--ui-consent-banner-max-inline-size, 40rem)",
++							padding: "var(--ui-consent-banner-padding, 1.25rem)",
++							borderRadius: "var(--ui-radius-lg, 0.75rem)",
++							border: "1px solid var(--ui-neutral-border)",
++							color: "var(--ui-neutral-fg)",
++							backgroundColor: "var(--ui-bg-raised, var(--ui-bg))",
++							boxShadow: "var(--ui-shadow-surface, none)",
++							'&[data-placement="bottom"]': {
++								position: "fixed",
++								zIndex: "var(--ui-consent-banner-z-index, 50)",
++								insetBlockEnd: "var(--ui-consent-banner-offset, 1rem)",
++								insetInline: "var(--ui-consent-banner-offset, 1rem)",
++								marginInline: "auto",
++								maxBlockSize: "calc(100dvb - 2 * var(--ui-consent-banner-offset, 1rem))",
++								overflowBlock: "auto",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/** The banner's heading, at the level its place in the page's outline calls for. */
++ConsentBanner.Title = function ConsentBannerTitle(handle: Handle<ConsentBanner.TitleProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		let level = resolveHeadingLevel(handle);
++		let Tag = TAG_BY_LEVEL[level];
++		return (
++			<Tag
++				data-slot="consent-banner-title"
++				{...rest}
++				data-heading-level={level}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "1rem",
++							fontWeight: "650",
++							lineHeight: "1.3",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What is collected and why, with a link to the full policy. */
++ConsentBanner.Description = function ConsentBannerDescription(
++	handle: Handle<ConsentBanner.DescriptionProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<p
++				data-slot="consent-banner-description"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							margin: "0",
++							fontSize: "0.875rem",
++							lineHeight: "1.5",
++							color: "var(--ui-neutral-fg-muted)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The categories behind a native disclosure: its `.Summary`, then one `.Category` each. */
++ConsentBanner.Preferences = function ConsentBannerPreferences(
++	handle: Handle<ConsentBanner.PreferencesProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<details
++				data-slot="consent-banner-preferences"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							"&[open] > summary": { marginBlockEnd: "0.5rem" },
++							"& > label + label": { borderBlockStart: "1px solid var(--ui-neutral-border)" },
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The line that opens the categories, such as "Choose what to allow". */
++ConsentBanner.Summary = function ConsentBannerSummary(handle: Handle<ConsentBanner.SummaryProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<summary
++				data-slot="consent-banner-summary"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							inlineSize: "fit-content",
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							cursor: "pointer",
++							color: "var(--ui-neutral-fg-emphasis)",
++							borderRadius: "var(--ui-radius-sm, 0.375rem)",
++							"&:focus-visible": {
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/**
++ * One category as a row: its name and description at the start and a checkbox at the end. A
++ * `locked` category is ticked and disabled, so it posts nothing and cannot be switched off.
++ *
++ * @example
++ * <ConsentBanner.Category name="marketing">
++ * 	<ConsentBanner.CategoryName>{t("consent.marketing")}</ConsentBanner.CategoryName>
++ * </ConsentBanner.Category>
++ */
++ConsentBanner.Category = function ConsentBannerCategory(
++	handle: Handle<ConsentBanner.CategoryProps>,
++) {
++	return () => {
++		let { checked, children, locked = false, mix, name, ...rest } = handle.props;
++		return (
++			<label
++				data-slot="consent-banner-category"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "grid",
++							gridTemplateColumns: "minmax(0, 1fr) auto",
++							alignItems: "center",
++							columnGap: "1rem",
++							paddingBlock: "0.625rem",
++							cursor: "pointer",
++							"&:has(input:disabled)": { cursor: "not-allowed" },
++							"& > input": {
++								gridColumn: "2",
++								gridRow: "1",
++								inlineSize: "1.125rem",
++								blockSize: "1.125rem",
++								margin: "0",
++								accentColor: "var(--ui-color-brand-600)",
++							},
++						}),
++					],
++					mix,
++				)}
++			>
++				<span
++					data-slot="consent-banner-category-text"
++					mix={[raw({ display: "grid", gap: "0.125rem", gridColumn: "1", gridRow: "1" })]}
++				>
++					{children}
++				</span>
++				<input
++					type="checkbox"
++					name={name}
++					value="on"
++					checked={checked || locked ? true : undefined}
++					disabled={locked ? true : undefined}
++				/>
++			</label>
++		);
++	};
++};
++
++/** The category's name, such as "Analytics". */
++ConsentBanner.CategoryName = function ConsentBannerCategoryName(
++	handle: Handle<ConsentBanner.TextProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="consent-banner-category-name"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							fontSize: "0.875rem",
++							fontWeight: "600",
++							color: "var(--ui-neutral-fg-emphasis)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** What the category is used for, in a quieter line under its name. */
++ConsentBanner.CategoryDescription = function ConsentBannerCategoryDescription(
++	handle: Handle<ConsentBanner.TextProps>,
++) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				data-slot="consent-banner-category-description"
++				{...rest}
++				mix={mergeMix(
++					[raw({ fontSize: "0.8125rem", lineHeight: "1.45", color: "var(--ui-neutral-fg-muted)" })],
++					mix,
++				)}
++			/>
++		);
++	};
++};
++
++/** The buttons that post the answer, in a row at the end; stacked full-width on a narrow banner. */
++ConsentBanner.Actions = function ConsentBannerActions(handle: Handle<ConsentBanner.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				data-slot="consent-banner-actions"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							display: "flex",
++							flexWrap: "wrap",
++							justifyContent: "flex-end",
++							gap: "0.5rem",
++							[`@container ${CONTAINER} (width < ${STACK_BELOW})`]: {
++								flexDirection: "column",
++								alignItems: "stretch",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/components/index.ts b/packages/ui/src/components/index.ts
+index 5f296f5f..cae0ffec 100644
+--- a/packages/ui/src/components/index.ts
++++ b/packages/ui/src/components/index.ts
+@@ -31,6 +31,7 @@ export * from "./code-block.js";
+ export * from "./combobox.js";
+ export * from "./command.js";
+ export * from "./confirm.js";
++export * from "./consent-banner.js";
+ export * from "./copy-button.js";
+ export * from "./cta-group.js";
+ export * from "./date-field.js";
+@@ -96,6 +97,7 @@ export * from "./separator.js";
+ export * from "./shared-element.js";
+ export * from "./sheet.js";
+ export * from "./sidebar.js";
++export * from "./skip-links.js";
+ export * from "./slider.js";
+ export * from "./specimen-label.js";
+ export * from "./spinner.js";
+diff --git a/packages/ui/src/components/skip-links.tsx b/packages/ui/src/components/skip-links.tsx
+new file mode 100644
+index 00000000..c5cd0d0a
+--- /dev/null
++++ b/packages/ui/src/components/skip-links.tsx
+@@ -0,0 +1,108 @@
++/**
++ * The links a keyboard user meets first on a page: jumps past the header to the main content,
++ * the search or the footer. They stay out of sight until one takes focus, then show as a
++ * pill over the page's top-start corner.
++ *
++ * @author [Sergio Xalambrí](https://sergiodxa.com)
++ * @copyright Sergio Xalambrí 2026
++ */
++
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++/** Prop types for {@link SkipLinks} and its parts. */
++export namespace SkipLinks {
++	/** Every native `<nav>` attribute; `aria-label` names the landmark. */
++	export type Props = TagProps<"nav"> & {
++		"aria-label": string;
++	};
++
++	/** Every native `<a>` attribute; `href` is the fragment of the element to jump to. */
++	export type LinkProps = TagProps<"a"> & {
++		href: `#${string}`;
++	};
++}
++
++/**
++ * Renders the landmark holding the links, placed first in `<body>`. It takes no room in the
++ * page: its links are laid over the top-start corner as they take focus.
++ *
++ * @example
++ * <SkipLinks aria-label={t("skip.label")}>
++ * 	<SkipLinks.Link href="#main">{t("skip.main")}</SkipLinks.Link>
++ * 	<SkipLinks.Link href="#search">{t("skip.search")}</SkipLinks.Link>
++ * </SkipLinks>
++ */
++export function SkipLinks(handle: Handle<SkipLinks.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<nav
++				data-slot="skip-links"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							position: "fixed",
++							zIndex: "var(--ui-skip-links-z-index, 100)",
++							insetBlockStart: "var(--ui-skip-links-offset, 0.5rem)",
++							insetInlineStart: "var(--ui-skip-links-offset, 0.5rem)",
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++}
++
++/**
++ * One jump. It is clipped to nothing until it has focus, then drawn as a solid pill with a
++ * ring. Give its target `tabindex="-1"` where the target is not focusable by itself, so focus
++ * moves with the jump.
++ *
++ * @example <SkipLinks.Link href="#main">{t("skip.main")}</SkipLinks.Link>
++ */
++SkipLinks.Link = function SkipLinksLink(handle: Handle<SkipLinks.LinkProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<a
++				data-slot="skip-links-link"
++				{...rest}
++				mix={mergeMix(
++					[
++						raw({
++							position: "absolute",
++							insetBlockStart: "0",
++							insetInlineStart: "0",
++							inlineSize: "1px",
++							blockSize: "1px",
++							overflow: "hidden",
++							clipPath: "inset(50%)",
++							whiteSpace: "nowrap",
++							"&:focus, &:focus-visible": {
++								inlineSize: "auto",
++								blockSize: "auto",
++								overflow: "visible",
++								clipPath: "none",
++								paddingInline: "1rem",
++								paddingBlock: "0.625rem",
++								borderRadius: "var(--ui-radius-md, 0.5rem)",
++								fontSize: "0.9375rem",
++								fontWeight: "600",
++								textDecoration: "none",
++								color: "var(--ui-brand-fg-on-solid)",
++								backgroundColor: "var(--ui-brand-bg-solid)",
++								outline: "2px solid var(--ui-brand-ring)",
++								outlineOffset: "2px",
++							},
++						}),
++					],
++					mix,
++				)}
++			/>
++		);
++	};
++};

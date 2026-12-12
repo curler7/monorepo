@@ -170,16 +170,16 @@ AddressPicker.Option = function AddressPickerOption(handle: Handle<AddressPicker
 							borderRadius: "var(--ui-radius-md, 0.5rem)",
 							border: "1px solid var(--ui-neutral-border)",
 							backgroundColor: "var(--ui-bg)",
-							"&:has(input:checked)": {
+							"&:has(> label > input:checked)": {
 								borderColor: "var(--ui-brand-border-strong)",
 								boxShadow: "inset 0 0 0 1px var(--ui-brand-border-strong)",
 								backgroundColor: "var(--ui-brand-bg-tint)",
 							},
-							"&:has(input:focus-visible)": {
+							"&:has(> label > input:focus-visible)": {
 								outline: "2px solid var(--ui-brand-ring)",
 								outlineOffset: "2px",
 							},
-							"&:has(input:disabled)": { opacity: "0.55" },
+							"&:has(> label > input:disabled)": { opacity: "0.55" },
 						}),
 					],
 					mix,
