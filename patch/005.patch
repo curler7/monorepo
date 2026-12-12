@@ -1,0 +1,482 @@
+diff --git a/packages/ui/src/app/conflict-resolution.tsx b/packages/ui/src/app/conflict-resolution.tsx
+new file mode 100644
+index 0000000..627fabc
+--- /dev/null
++++ b/packages/ui/src/app/conflict-resolution.tsx
+@@ -0,0 +1,135 @@
++/** A form-owned choice between competing values, with caller-provided radio names. */
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++export namespace ConflictResolution {
++	/** Native <div> attributes. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native <fieldset> attributes. */
++	export interface ItemProps extends TagProps<"fieldset"> {}
++	/** Native <legend> attributes. */
++	export interface LegendProps extends TagProps<"legend"> {}
++	/** Native <div> attributes. */
++	export interface ChoicesProps extends TagProps<"div"> {}
++	/** Native <label> attributes. */
++	export interface ChoiceProps extends TagProps<"label"> {}
++	/** Native <input> attributes. */
++	export interface RadioProps extends TagProps<"input"> {}
++	/** Native <span> attributes. */
++	export interface ValueProps extends TagProps<"span"> {}
++	/** Native <div> attributes. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/** Root composition part. */
++export function ConflictResolution(handle: Handle<ConflictResolution.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="conflict-resolution"
++				mix={mergeMix([raw({"display": "grid", "gap": "var(--ui-conflict-resolution-gap, 1rem)"})], mix)}
++			/>
++		);
++	};
++}
++
++/** Item composition part. */
++ConflictResolution.Item = function ConflictResolutionItem(handle: Handle<ConflictResolution.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<fieldset
++				{...rest}
++				data-slot="conflict-resolution-item"
++				mix={mergeMix([raw({"display": "grid", "gap": "0.75rem", "minInlineSize": "0", "border": "1px solid var(--ui-neutral-border)", "padding": "0.75rem"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Legend composition part. */
++ConflictResolution.Legend = function ConflictResolutionLegend(handle: Handle<ConflictResolution.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				{...rest}
++				data-slot="conflict-resolution-legend"
++				mix={mergeMix([raw({"fontWeight": "600"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Choices composition part. */
++ConflictResolution.Choices = function ConflictResolutionChoices(handle: Handle<ConflictResolution.ChoicesProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="conflict-resolution-choices"
++				mix={mergeMix([raw({"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 12rem), 1fr))", "gap": "0.5rem"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Choice composition part. */
++ConflictResolution.Choice = function ConflictResolutionChoice(handle: Handle<ConflictResolution.ChoiceProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<label
++				{...rest}
++				data-slot="conflict-resolution-choice"
++				mix={mergeMix([raw({"display": "grid", "gap": "0.5rem", "padding": "0.75rem", "border": "1px solid var(--ui-neutral-border)", "borderRadius": "var(--ui-radius-md, 0.5rem)", "&:has(> input:checked)": {"borderColor": "currentColor"}, "&:has(> input:focus-visible)": {"outline": "2px solid currentColor", "outlineOffset": "2px"}})], mix)}
++			/>
++		);
++	};
++};
++
++/** Radio composition part. */
++ConflictResolution.Radio = function ConflictResolutionRadio(handle: Handle<ConflictResolution.RadioProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<input
++				{...rest} type="radio"
++				data-slot="conflict-resolution-radio"
++				mix={mix}
++			/>
++		);
++	};
++};
++
++/** Value composition part. */
++ConflictResolution.Value = function ConflictResolutionValue(handle: Handle<ConflictResolution.ValueProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="conflict-resolution-value"
++				mix={mergeMix([raw({"overflowWrap": "anywhere"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Actions composition part. */
++ConflictResolution.Actions = function ConflictResolutionActions(handle: Handle<ConflictResolution.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="conflict-resolution-actions"
++				mix={mergeMix([raw({"display": "flex", "flexWrap": "wrap", "gap": "0.5rem"})], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/app/import-mapping.tsx b/packages/ui/src/app/import-mapping.tsx
+new file mode 100644
+index 0000000..8db6e86
+--- /dev/null
++++ b/packages/ui/src/app/import-mapping.tsx
+@@ -0,0 +1,135 @@
++/** A form-owned mapping of source columns to target fields. */
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++export namespace ImportMapping {
++	/** Native <div> attributes. */
++	export interface Props extends TagProps<"div"> {}
++	/** Native <fieldset> attributes. */
++	export interface RowProps extends TagProps<"fieldset"> {}
++	/** Native <legend> attributes. */
++	export interface LegendProps extends TagProps<"legend"> {}
++	/** Native <div> attributes. */
++	export interface SampleProps extends TagProps<"div"> {}
++	/** Native <label> attributes. */
++	export interface LabelProps extends TagProps<"label"> {}
++	/** Native <select> attributes. */
++	export interface TargetProps extends TagProps<"select"> {}
++	/** Native <option> attributes. */
++	export interface OptionProps extends TagProps<"option"> {}
++	/** Native <div> attributes. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/** Root composition part. */
++export function ImportMapping(handle: Handle<ImportMapping.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="import-mapping"
++				mix={mergeMix([raw({"display": "grid", "gap": "var(--ui-import-mapping-gap, 1rem)"})], mix)}
++			/>
++		);
++	};
++}
++
++/** Row composition part. */
++ImportMapping.Row = function ImportMappingRow(handle: Handle<ImportMapping.RowProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<fieldset
++				{...rest}
++				data-slot="import-mapping-row"
++				mix={mergeMix([raw({"display": "grid", "gap": "0.5rem", "minInlineSize": "0", "border": "1px solid var(--ui-neutral-border)", "padding": "0.75rem"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Legend composition part. */
++ImportMapping.Legend = function ImportMappingLegend(handle: Handle<ImportMapping.LegendProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<legend
++				{...rest}
++				data-slot="import-mapping-legend"
++				mix={mergeMix([raw({"fontWeight": "600"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Sample composition part. */
++ImportMapping.Sample = function ImportMappingSample(handle: Handle<ImportMapping.SampleProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="import-mapping-sample"
++				mix={mergeMix([raw({"overflowWrap": "anywhere"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Label composition part. */
++ImportMapping.Label = function ImportMappingLabel(handle: Handle<ImportMapping.LabelProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<label
++				{...rest}
++				data-slot="import-mapping-label"
++				mix={mergeMix([raw({"fontWeight": "500"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Target composition part. */
++ImportMapping.Target = function ImportMappingTarget(handle: Handle<ImportMapping.TargetProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<select
++				{...rest}
++				data-slot="import-mapping-target"
++				mix={mergeMix([raw({"maxInlineSize": "100%"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Option composition part. */
++ImportMapping.Option = function ImportMappingOption(handle: Handle<ImportMapping.OptionProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<option
++				{...rest}
++				data-slot="import-mapping-option"
++				mix={mix}
++			/>
++		);
++	};
++};
++
++/** Actions composition part. */
++ImportMapping.Actions = function ImportMappingActions(handle: Handle<ImportMapping.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="import-mapping-actions"
++				mix={mergeMix([raw({"display": "flex", "flexWrap": "wrap", "gap": "0.5rem"})], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/app/session-list.tsx b/packages/ui/src/app/session-list.tsx
+new file mode 100644
+index 0000000..9c9c95a
+--- /dev/null
++++ b/packages/ui/src/app/session-list.tsx
+@@ -0,0 +1,151 @@
++/** A list of application-owned sessions with caller-supplied revocation actions. */
++import type { Handle, Props as TagProps } from "@remix-run/component";
++
++import { mergeMix, raw } from "@sdxc/u/general";
++
++export namespace SessionList {
++	/** Native <ul> attributes. */
++	export interface Props extends TagProps<"ul"> {}
++	/** Native <li> attributes. */
++	export interface ItemProps extends TagProps<"li"> {}
++	/** Native <span> attributes. */
++	export interface IconProps extends TagProps<"span"> {}
++	/** Native <div> attributes. */
++	export interface DetailsProps extends TagProps<"div"> {}
++	/** Native <span> attributes. */
++	export interface NameProps extends TagProps<"span"> {}
++	/** Native <div> attributes. */
++	export interface MetaProps extends TagProps<"div"> {}
++	/** Native <span> attributes. */
++	export interface StatusProps extends TagProps<"span"> {}
++	/** Native <time> attributes. */
++	export interface LastActiveProps extends TagProps<"time"> {}
++	/** Native <div> attributes. */
++	export interface ActionsProps extends TagProps<"div"> {}
++}
++
++/** Root composition part. */
++export function SessionList(handle: Handle<SessionList.Props>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<ul
++				{...rest}
++				data-slot="session-list"
++				mix={mergeMix([raw({"display": "grid", "gap": "var(--ui-session-list-gap, 0.75rem)", "padding": "0", "margin": "0", "listStyle": "none"})], mix)}
++			/>
++		);
++	};
++}
++
++/** Item composition part. */
++SessionList.Item = function SessionListItem(handle: Handle<SessionList.ItemProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<li
++				{...rest}
++				data-slot="session-list-item"
++				mix={mergeMix([raw({"display": "flex", "flexWrap": "wrap", "alignItems": "center", "gap": "0.75rem", "padding": "0.75rem", "border": "1px solid var(--ui-neutral-border)", "borderRadius": "var(--ui-radius-md, 0.5rem)"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Icon composition part. */
++SessionList.Icon = function SessionListIcon(handle: Handle<SessionList.IconProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="session-list-icon"
++				mix={mix}
++			/>
++		);
++	};
++};
++
++/** Details composition part. */
++SessionList.Details = function SessionListDetails(handle: Handle<SessionList.DetailsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="session-list-details"
++				mix={mergeMix([raw({"display": "grid", "gap": "0.25rem", "flex": "1 1 12rem", "minInlineSize": "0"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Name composition part. */
++SessionList.Name = function SessionListName(handle: Handle<SessionList.NameProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="session-list-name"
++				mix={mergeMix([raw({"fontWeight": "600", "overflowWrap": "anywhere"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Meta composition part. */
++SessionList.Meta = function SessionListMeta(handle: Handle<SessionList.MetaProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="session-list-meta"
++				mix={mergeMix([raw({"overflowWrap": "anywhere"})], mix)}
++			/>
++		);
++	};
++};
++
++/** Status composition part. */
++SessionList.Status = function SessionListStatus(handle: Handle<SessionList.StatusProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<span
++				{...rest}
++				data-slot="session-list-status"
++				mix={mix}
++			/>
++		);
++	};
++};
++
++/** LastActive composition part. */
++SessionList.LastActive = function SessionListLastActive(handle: Handle<SessionList.LastActiveProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<time
++				{...rest}
++				data-slot="session-list-last-active"
++				mix={mix}
++			/>
++		);
++	};
++};
++
++/** Actions composition part. */
++SessionList.Actions = function SessionListActions(handle: Handle<SessionList.ActionsProps>) {
++	return () => {
++		let { mix, ...rest } = handle.props;
++		return (
++			<div
++				{...rest}
++				data-slot="session-list-actions"
++				mix={mergeMix([raw({"display": "flex", "flexWrap": "wrap", "gap": "0.5rem"})], mix)}
++			/>
++		);
++	};
++};
+diff --git a/packages/ui/src/app/workflow-additions.test.tsx b/packages/ui/src/app/workflow-additions.test.tsx
+new file mode 100644
+index 0000000..e6df689
+--- /dev/null
++++ b/packages/ui/src/app/workflow-additions.test.tsx
+@@ -0,0 +1,23 @@
++import { renderToString } from "@remix-run/component/server";
++import { expect, test } from "vitest";
++import { ImportMapping } from "./import-mapping.js";
++import { ConflictResolution } from "./conflict-resolution.js";
++import { SessionList } from "./session-list.js";
++
++test("mapping preserves native form controls", async () => {
++ let html = String(await renderToString(<form><ImportMapping><ImportMapping.Row><ImportMapping.Legend>SKU</ImportMapping.Legend><ImportMapping.Label htmlFor="target">Target</ImportMapping.Label><ImportMapping.Target id="target" name="sku"><ImportMapping.Option value="code">Code</ImportMapping.Option></ImportMapping.Target></ImportMapping.Row></ImportMapping></form>));
++ expect(html).toContain("<fieldset");
++ expect(html).toContain('name="sku"');
++ expect(html).toContain('value="code"');
++});
++test("conflict choices preserve native radio grouping", async () => {
++ let html = String(await renderToString(<ConflictResolution><ConflictResolution.Item><ConflictResolution.Legend>Title</ConflictResolution.Legend><ConflictResolution.Choices><ConflictResolution.Choice><ConflictResolution.Radio name="title" value="local" defaultChecked /><ConflictResolution.Value>Local</ConflictResolution.Value></ConflictResolution.Choice><ConflictResolution.Choice><ConflictResolution.Radio name="title" value="remote" /><ConflictResolution.Value>Remote</ConflictResolution.Value></ConflictResolution.Choice></ConflictResolution.Choices></ConflictResolution.Item></ConflictResolution>));
++ expect(html.match(/type="radio"/g)).toHaveLength(2);
++ expect(html.match(/name="title"/g)).toHaveLength(2);
++});
++test("sessions preserve time and caller-owned submitters", async () => {
++ let html = String(await renderToString(<SessionList><SessionList.Item><SessionList.Details><SessionList.Name>Firefox</SessionList.Name><SessionList.LastActive dateTime="2026-12-01">Yesterday</SessionList.LastActive></SessionList.Details><SessionList.Actions><form method="post"><button name="session" value="abc">Revoke</button></form></SessionList.Actions></SessionList.Item></SessionList>));
++ expect(html).toContain("<li");
++ expect(html).toContain("<time");
++ expect(html).toContain('value="abc"');
++});
+diff --git a/packages/ui/src/app/index.ts b/packages/ui/src/app/index.ts
+--- a/packages/ui/src/app/index.ts
++++ b/packages/ui/src/app/index.ts
+@@ -32,7 +32,10 @@ export * from "./drop-indicator.js";
+ export * from "./drop-zone.js";
+ export * from "./editor-layout.js";
+ export * from "./empty.js";
++export * from "./conflict-resolution.js";
++export * from "./import-mapping.js";
++export * from "./session-list.js";
+ export * from "./field-changes.js";
+ export * from "./file-trigger.js";
+ export * from "./filter-bar.js";
+ export * from "./filter-menu.js";
